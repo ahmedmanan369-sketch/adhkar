@@ -189,6 +189,26 @@
 
     function id(name) { return document.getElementById(name); }
 
+    var TAB_LABEL = {
+        'صباح': 'الصباح',
+        'مساء': 'المساء',
+        'بعد الصلاة': 'بعد الصلاة',
+        'النوم': 'النوم'
+    };
+
+    (function buildTabs() {
+        var box = id('tabs');
+        SETS.forEach(function (name) {
+            var button = document.createElement('button');
+            button.type = 'button';
+            button.className = 'tab';
+            button.dataset.set = name;
+            button.setAttribute('aria-pressed', 'false');
+            button.textContent = TAB_LABEL[name] || name;
+            box.appendChild(button);
+        });
+    })();
+
     var el = {
         prayers: id('prayers'),
         nextName: id('nextName'),
