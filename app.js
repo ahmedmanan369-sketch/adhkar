@@ -6,6 +6,9 @@
     var SETS = window.ADHKAR_SETS || ['صباح', 'مساء'];
     var ADHKAR = window.ADHKAR || {};
     var TZ = 'Africa/Cairo';
+    var WIRD = 'الورد';
+    var WIRD_BASE = '2026-12-10';   // rub 1 on this day, one rub per day
+    var WIRD_COUNT = 240;
 
     /* Prayer times come from the checked table in prayers.js
        (6th of October City, Egyptian General Authority of Survey).
@@ -140,14 +143,17 @@
     function emptyState(day) {
         var idx = {};
         SETS.forEach(function (name) { idx[name] = 0; });
-        return { v: 2, day: day, set: null, idx: idx, c: blankCounts() };
+        return { v: 2, day: day, set: null, idx: idx, c: blankCounts(), wirdView: null, wirdDone: '' };
     }
 
     function normalize(raw, day, legacy) {
         if (!raw || typeof raw !== 'object') return emptyState(day);
         if (!legacy && raw.day !== day) return emptyState(day);
         var next = emptyState(day);
-        if (raw.set === 'صباح' || raw.set === 'مساء') next.set = raw.set;
+        if (raw.set === 'صباح' || raw.set === 'مساء' || raw.set === WIRD) next.set = raw.set;
+        var view = Number(raw.wirdView);
+        if (isFinite(view) && view >= 1 && view <= WIRD_COUNT) next.wirdView = Math.floor(view);
+        if (typeof raw.wirdDone === 'string') next.wirdDone = raw.wirdDone;
         SETS.forEach(function (name) {
             var stored = raw.c && Array.isArray(raw.c[name]) ? raw.c[name] : [];
             next.c[name] = ADHKAR[name].map(function (item, i) {
@@ -193,12 +199,13 @@
         'صباح': 'الصباح',
         'مساء': 'المساء',
         'بعد الصلاة': 'بعد الصلاة',
-        'النوم': 'النوم'
+        'النوم': 'النوم',
+        'الورد': 'الورد'
     };
 
     (function buildTabs() {
         var box = id('tabs');
-        SETS.forEach(function (name) {
+        SETS.concat([WIRD]).forEach(function (name) {
             var button = document.createElement('button');
             button.type = 'button';
             button.className = 'tab';
@@ -239,7 +246,17 @@
         next: id('next'),
         done: id('done'),
         doneSub: id('doneSub'),
-        again: id('again')
+        again: id('again'),
+        wird: id('wird'),
+        wirdTitle: id('wirdTitle'),
+        wirdSub: id('wirdSub'),
+        wirdBody: id('wirdBody'),
+        wirdMsg: id('wirdMsg'),
+        wirdbar: id('wirdbar'),
+        wirdPrev: id('wirdPrev'),
+        wirdNext: id('wirdNext'),
+        wirdDone: id('wirdDone'),
+        wirdToday: id('wirdToday')
     };
 
     /* ---------------- adhkar ---------------- */
@@ -251,15 +268,25 @@
     }
 
     function render() {
-        var list = ADHKAR[state.set];
-        var at = state.idx[state.set];
-        var finished = at >= list.length;
-
         el.tabs.forEach(function (tab) {
             var on = tab.dataset.set === state.set;
             tab.classList.toggle('is-on', on);
             tab.setAttribute('aria-pressed', on ? 'true' : 'false');
         });
+
+        if (state.set === WIRD) {
+            renderWird();
+            return;
+        }
+
+        el.wird.hidden = true;
+        el.wirdbar.hidden = true;
+        el.progress.hidden = false;
+        el.bar.hidden = false;
+
+        var list = ADHKAR[state.set];
+        var at = state.idx[state.set];
+        var finished = at >= list.length;
 
         var doneCount = finished ? list.length : at;
         el.progress.textContent = finished
@@ -403,6 +430,169 @@
         tab.addEventListener('click', function () { chooseSet(tab.dataset.set); });
     });
 
+
+    /* ---------------- Quran wird ---------------- */
+
+    var WIRD_CHUNKS = 8;      // wird-1.json .. wird-8.json
+    var WIRD_PER = 30;        // rubs per chunk
+    var wirdChunks = {};
+    var wirdPending = {};
+
+    function arabicNumber(n) {
+        return String(n).replace(/\d/g, function (d) { return '٠١٢٣٤٥٦٧٨٩'[Number(d)]; });
+    }
+
+    function dayNumber(day) {
+        var p = day.split('-').map(Number);
+        return Date.UTC(p[0], p[1] - 1, p[2]) / 86400000;
+    }
+
+    function rubForDay(day) {
+        var offset = Math.round(dayNumber(day) - dayNumber(WIRD_BASE));
+        return ((offset % WIRD_COUNT) + WIRD_COUNT) % WIRD_COUNT + 1;
+    }
+
+    function chunkFor(rub) {
+        return Math.ceil(rub / WIRD_PER);
+    }
+
+    function loadChunk(index) {
+        if (wirdChunks[index]) return Promise.resolve(wirdChunks[index]);
+        if (wirdPending[index]) return wirdPending[index];
+        wirdPending[index] = fetch('./wird-' + index + '.json').then(function (response) {
+            if (!response.ok) throw new Error('http ' + response.status);
+            return response.json();
+        }).then(function (json) {
+            wirdChunks[index] = json;
+            delete wirdPending[index];
+            return json;
+        }).catch(function (error) {
+            delete wirdPending[index];
+            throw error;
+        });
+        return wirdPending[index];
+    }
+
+    // pull every chunk once the app has been used, so the wird opens offline
+    var wirdWarmed = false;
+    function warmWird() {
+        if (wirdWarmed) return;
+        if (navigator.connection && navigator.connection.saveData) return;
+        wirdWarmed = true;
+        var index = 1;
+        function next() {
+            if (index > WIRD_CHUNKS) return;
+            var at = index++;
+            loadChunk(at).then(function () {
+                window.setTimeout(next, 400);
+            }).catch(function () {
+                wirdWarmed = false;
+            });
+        }
+        next();
+    }
+
+    function surahName(chunk, number) {
+        return (chunk.surahs && chunk.surahs[String(number)]) || ('سورة ' + number);
+    }
+
+    function renderWird() {
+        el.read.hidden = true;
+        el.tapbar.hidden = true;
+        el.nav.hidden = true;
+        el.done.hidden = true;
+        el.wird.hidden = false;
+        el.wirdbar.hidden = false;
+        el.progress.hidden = true;
+        el.bar.hidden = true;
+
+        var today = rubForDay(state.day);
+        var rub = state.wirdView || today;
+
+        el.wirdTitle.textContent = 'الورد ' + arabicNumber(rub) + ' من ' + arabicNumber(WIRD_COUNT);
+        el.wirdDone.classList.toggle('is-done', state.wirdDone === state.day);
+        el.wirdDone.textContent = state.wirdDone === state.day ? 'خلصت ورد النهاردة ✓' : 'خلصت ورد النهاردة';
+        el.wirdToday.hidden = rub === today;
+        el.wirdPrev.disabled = rub <= 1;
+        el.wirdNext.disabled = rub >= WIRD_COUNT;
+
+        var chunk = wirdChunks[chunkFor(rub)];
+        if (!chunk) {
+            el.wirdBody.textContent = '';
+            el.wirdMsg.hidden = false;
+            el.wirdMsg.textContent = 'بجيب نص الورد...';
+            loadChunk(chunkFor(rub)).then(function () {
+                if (state.set === WIRD) renderWird();
+            }).catch(function () {
+                el.wirdMsg.textContent = 'مش قادر أجيب نص الورد. افتح النت مرة واحدة وهو هيتحفظ ويشتغل بعد كده أوفلاين.';
+            });
+            return;
+        }
+
+        el.wirdMsg.hidden = true;
+        var quarter = chunk.q[rub - chunk.from];
+        if (!quarter) {
+            el.wirdBody.textContent = '';
+            return;
+        }
+
+        var first = quarter.v[0];
+        var last = quarter.v[quarter.v.length - 1];
+        var range = surahName(chunk, first[0]) + ' ' + arabicNumber(first[1]) +
+            (first[0] === last[0]
+                ? ' إلى ' + arabicNumber(last[1])
+                : ' إلى ' + surahName(chunk, last[0]) + ' ' + arabicNumber(last[1]));
+        el.wirdSub.textContent = range + '، ' + arabicNumber(quarter.v.length) + ' آية' +
+            (rub === today ? '، ورد النهاردة' : '');
+
+        var body = document.createDocumentFragment();
+        var currentSurah = null;
+        quarter.v.forEach(function (item) {
+            if (item[0] !== currentSurah) {
+                currentSurah = item[0];
+                var head = document.createElement('p');
+                head.className = 'wird-surah';
+                head.textContent = surahName(chunk, item[0]);
+                body.appendChild(head);
+            }
+            var p = document.createElement('p');
+            p.className = 'wird-ayah';
+            p.appendChild(document.createTextNode(item[2] + ' '));
+            var num = document.createElement('span');
+            num.className = 'wird-num';
+            num.textContent = '﴿' + arabicNumber(item[1]) + '﴾';
+            p.appendChild(num);
+            body.appendChild(p);
+        });
+        el.wirdBody.textContent = '';
+        el.wirdBody.appendChild(body);
+    }
+
+    function wirdStep(delta) {
+        var today = rubForDay(state.day);
+        var rub = (state.wirdView || today) + delta;
+        state.wirdView = Math.min(WIRD_COUNT, Math.max(1, rub));
+        save();
+        renderWird();
+        try { el.top.scrollIntoView({ block: 'start', behavior: 'smooth' }); } catch (e) { window.scrollTo(0, 0); }
+    }
+
+    function markWirdDone() {
+        state.wirdDone = state.wirdDone === state.day ? '' : state.day;
+        save();
+        renderWird();
+    }
+
+    el.wirdPrev.addEventListener('click', function () { wirdStep(-1); });
+    el.wirdNext.addEventListener('click', function () { wirdStep(1); });
+    el.wirdDone.addEventListener('click', markWirdDone);
+    el.wirdToday.addEventListener('click', function () {
+        state.wirdView = null;
+        save();
+        renderWird();
+        try { el.top.scrollIntoView({ block: 'start', behavior: 'smooth' }); } catch (e) { window.scrollTo(0, 0); }
+    });
+
     /* ---------------- prayer panel ---------------- */
 
     function countdownText(ms) {
@@ -485,6 +675,9 @@
     render();
     tick();
     window.setInterval(tick, 1000);
+
+    // pull the wird text in the background once the app is up, so it is there offline
+    window.setTimeout(warmWird, 2000);
 
     if ('serviceWorker' in navigator) {
         var hadController = !!navigator.serviceWorker.controller;
