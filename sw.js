@@ -1,6 +1,6 @@
 /* Bump CACHE on every deploy: assets are cache-first, so a new name is what
    makes an installed copy pick up the new files. */
-var CACHE = 'adhkar-v3';
+var CACHE = 'adhkar-v4';
 var ASSETS = [
     './',
     './index.html',
@@ -18,7 +18,13 @@ self.addEventListener('install', function (event) {
         caches.open(CACHE)
             .then(function (cache) {
                 return Promise.all(ASSETS.map(function (url) {
-                    return cache.add(url).catch(function () { /* one missing file must not kill offline */ });
+                    // cache: 'reload' skips the browser's HTTP cache, so a deploy
+                    // never gets precached with yesterday's files
+                    return fetch(new Request(url, { cache: 'reload' }))
+                        .then(function (response) {
+                            if (response && response.ok) return cache.put(url, response);
+                        })
+                        .catch(function () { /* one missing file must not kill offline */ });
                 }));
             })
             .then(function () { return self.skipWaiting(); })
@@ -47,7 +53,7 @@ self.addEventListener('fetch', function (event) {
 
     if (request.mode === 'navigate') {
         event.respondWith(
-            fetch(request).then(function (response) {
+            fetch(request, { cache: 'no-cache' }).then(function (response) {
                 if (response && response.ok) {
                     var copy = response.clone();
                     caches.open(CACHE).then(function (cache) { cache.put('./index.html', copy); });
