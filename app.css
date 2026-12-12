@@ -81,7 +81,8 @@ button { font-family: inherit; touch-action: manipulation; }
 
 /* ---------- tabs + progress ---------- */
 .top { display: flex; flex-direction: column; gap: 8px; }
-.tabs { display: flex; gap: 8px; }
+.tabs { display: flex; flex-wrap: wrap; gap: 8px; }
+.tab { flex: 1 1 40%; }
 .tab {
     flex: 1; min-height: 46px; padding: 0 8px;
     border: 1px solid var(--hairline); border-radius: 6px;
