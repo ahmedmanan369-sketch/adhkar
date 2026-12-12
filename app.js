@@ -206,6 +206,7 @@
         name: id('name'),
         text: id('text'),
         note: id('note'),
+        src: id('src'),
         tapbar: id('tapbar'),
         tap: id('tap'),
         fill: id('fill'),
@@ -278,6 +279,13 @@
             el.note.textContent = item.note;
         } else {
             el.note.hidden = true;
+        }
+
+        if (item.src) {
+            el.src.hidden = false;
+            el.src.textContent = 'المصدر: ' + item.src;
+        } else {
+            el.src.hidden = true;
         }
 
         el.tap.classList.toggle('is-done', reached);
