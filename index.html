@@ -4,7 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>أذكار الصباح والمساء</title>
-<meta name="theme-color" content="#fdfcfb">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#fdfcfb" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#191513" media="(prefers-color-scheme: dark)">
 <meta name="description" content="عدّاد أذكار الصباح والمساء مع مواقيت الصلاة. يعمل بدون إنترنت.">
 <link rel="manifest" href="./manifest.json">
 <link rel="icon" href="./icon-192.png" sizes="192x192">
@@ -22,16 +24,18 @@
             <p class="prayer-next"><span id="nextName"></span> <bdi id="nextTime"></bdi><span id="nextTomorrow" class="prayer-tomorrow" hidden>بكرة</span></p>
             <p class="countdown"><span class="countdown-label">باقي</span> <bdi id="countdown" dir="ltr"></bdi></p>
         </div>
-        <ol class="strip" id="strip"></ol>
+        <ol class="strip" id="strip" aria-label="مواقيت النهاردة"></ol>
     </section>
 
-    <div class="top">
+    <div class="top" id="top">
         <div class="tabs" role="group" aria-label="وقت الأذكار">
             <button type="button" class="tab" data-set="صباح" aria-pressed="false">أذكار الصباح</button>
             <button type="button" class="tab" data-set="مساء" aria-pressed="false">أذكار المساء</button>
         </div>
-        <p class="progress" id="progress"></p>
-        <div class="bar"><span id="bar"></span></div>
+        <p class="progress" id="progress" role="status"></p>
+        <div class="bar" id="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="التقدم في الأذكار">
+            <span id="barfill"></span>
+        </div>
         <p class="storage" id="storage" hidden></p>
     </div>
 
@@ -41,11 +45,17 @@
         <p class="note" id="note" hidden></p>
     </div>
 
-    <button type="button" class="tap" id="tap">
-        <span class="fill" id="fill" aria-hidden="true"></span>
-        <span class="count" id="count" dir="ltr"></span>
-        <span class="hint" id="hint"></span>
-    </button>
+    <div class="tapbar" id="tapbar">
+        <div class="taprow">
+            <button type="button" class="tap" id="tap">
+                <span class="fill" id="fill" aria-hidden="true"></span>
+                <span class="count" id="count" dir="ltr" aria-live="polite"></span>
+                <span class="hint" id="hint"></span>
+            </button>
+            <button type="button" class="plus" id="plus" hidden aria-label="زود عشرة">+10</button>
+        </div>
+        <button type="button" class="undo" id="undo" hidden>غلطت؟ صفّر الذكر ده</button>
+    </div>
 
     <div class="nav" id="nav">
         <button type="button" class="navbtn" id="prev">السابق</button>
