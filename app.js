@@ -143,7 +143,7 @@
     function emptyState(day) {
         var idx = {};
         SETS.forEach(function (name) { idx[name] = 0; });
-        return { v: 2, day: day, set: null, idx: idx, c: blankCounts(), wirdView: null, wirdDone: '' };
+        return { v: 2, day: day, set: null, idx: idx, c: blankCounts(), wirdView: null, wirdDone: '', wirdDay: '' };
     }
 
     function normalize(raw, day, legacy) {
@@ -154,6 +154,7 @@
         var view = Number(raw.wirdView);
         if (isFinite(view) && view >= 1 && view <= WIRD_COUNT) next.wirdView = Math.floor(view);
         if (typeof raw.wirdDone === 'string') next.wirdDone = raw.wirdDone;
+        if (typeof raw.wirdDay === 'string') next.wirdDay = raw.wirdDay;
         SETS.forEach(function (name) {
             var stored = raw.c && Array.isArray(raw.c[name]) ? raw.c[name] : [];
             next.c[name] = ADHKAR[name].map(function (item, i) {
@@ -506,12 +507,18 @@
         el.progress.hidden = true;
         el.bar.hidden = true;
 
-        var today = rubForDay(state.day);
+        var todayDay = dayOf(Date.now());
+        if (state.wirdDay !== todayDay) {
+            state.wirdDay = todayDay;
+            state.wirdView = null;
+            save();
+        }
+        var today = rubForDay(todayDay);
         var rub = state.wirdView || today;
 
         el.wirdTitle.textContent = 'الورد ' + arabicNumber(rub) + ' من ' + arabicNumber(WIRD_COUNT);
-        el.wirdDone.classList.toggle('is-done', state.wirdDone === state.day);
-        el.wirdDone.textContent = state.wirdDone === state.day ? 'خلصت ورد النهاردة ✓' : 'خلصت ورد النهاردة';
+        el.wirdDone.classList.toggle('is-done', state.wirdDone === todayDay);
+        el.wirdDone.textContent = state.wirdDone === todayDay ? 'خلصت ورد النهاردة ✓' : 'خلصت ورد النهاردة';
         el.wirdToday.hidden = rub === today;
         el.wirdPrev.disabled = rub <= 1;
         el.wirdNext.disabled = rub >= WIRD_COUNT;
@@ -569,7 +576,7 @@
     }
 
     function wirdStep(delta) {
-        var today = rubForDay(state.day);
+        var today = rubForDay(dayOf(Date.now()));
         var rub = (state.wirdView || today) + delta;
         state.wirdView = Math.min(WIRD_COUNT, Math.max(1, rub));
         save();
@@ -578,7 +585,8 @@
     }
 
     function markWirdDone() {
-        state.wirdDone = state.wirdDone === state.day ? '' : state.day;
+        var todayDay = dayOf(Date.now());
+        state.wirdDone = state.wirdDone === todayDay ? '' : todayDay;
         save();
         renderWird();
     }
