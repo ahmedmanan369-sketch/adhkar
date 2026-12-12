@@ -1,4 +1,6 @@
-var CACHE = 'adhkar-v1';
+/* Bump CACHE on every deploy: assets are cache-first, so a new name is what
+   makes an installed copy pick up the new files. */
+var CACHE = 'adhkar-v3';
 var ASSETS = [
     './',
     './index.html',
@@ -8,13 +10,17 @@ var ASSETS = [
     './prayers.js',
     './manifest.json',
     './icon-192.png',
-    './icon-512.png',
+    './icon-512.png'
 ];
 
 self.addEventListener('install', function (event) {
     event.waitUntil(
         caches.open(CACHE)
-            .then(function (cache) { return cache.addAll(ASSETS); })
+            .then(function (cache) {
+                return Promise.all(ASSETS.map(function (url) {
+                    return cache.add(url).catch(function () { /* one missing file must not kill offline */ });
+                }));
+            })
             .then(function () { return self.skipWaiting(); })
     );
 });
@@ -31,21 +37,33 @@ self.addEventListener('activate', function (event) {
     );
 });
 
+function fromCache(request) {
+    return caches.match(request, { ignoreSearch: true });
+}
+
 self.addEventListener('fetch', function (event) {
     var request = event.request;
     if (request.method !== 'GET') return;
 
     if (request.mode === 'navigate') {
         event.respondWith(
-            caches.match('./index.html').then(function (hit) {
-                return hit || fetch(request);
+            fetch(request).then(function (response) {
+                if (response && response.ok) {
+                    var copy = response.clone();
+                    caches.open(CACHE).then(function (cache) { cache.put('./index.html', copy); });
+                }
+                return response;
+            }).catch(function () {
+                return fromCache('./index.html').then(function (hit) {
+                    return hit || fromCache('./');
+                });
             })
         );
         return;
     }
 
     event.respondWith(
-        caches.match(request, { ignoreSearch: true }).then(function (hit) {
+        fromCache(request).then(function (hit) {
             if (hit) return hit;
             return fetch(request).then(function (response) {
                 if (response && response.ok && response.type === 'basic') {
