@@ -1,10 +1,129 @@
 (function () {
     'use strict';
 
-    var KEY = 'adhkar.v1';
-    var SETS = window.ADHKAR_SETS;
-    var ADHKAR = window.ADHKAR;
-    var TAB_LABEL = { 'صباح': 'أذكار الصباح', 'مساء': 'أذكار المساء' };
+    var KEY = 'adhkar.v2';
+    var LEGACY_KEY = 'adhkar.v1';
+    var SETS = window.ADHKAR_SETS || ['صباح', 'مساء'];
+    var ADHKAR = window.ADHKAR || {};
+    var TZ = 'Africa/Cairo';
+
+    /* Prayer times come from the checked table in prayers.js
+       (6th of October City, Egyptian General Authority of Survey).
+       Nothing here is computed: the app only converts a table entry into a
+       real instant so the countdown survives Cairo's DST changes. */
+    var RAW = (window.PRAYER_RAW || '').trim();
+    var BY_DATE = {};
+
+    function minutesOf(hhmm) {
+        var bits = hhmm.split(':');
+        return Number(bits[0]) * 60 + Number(bits[1]);
+    }
+
+    if (RAW) {
+        RAW.split('\n').forEach(function (line) {
+            var p = line.trim().split(/\s+/);
+            if (p.length < 7) return;
+            BY_DATE[p[0]] = {
+                fajr: minutesOf(p[1]),
+                dhuhr: minutesOf(p[3]),
+                asr: minutesOf(p[4]),
+                maghrib: minutesOf(p[5]),
+                isha: minutesOf(p[6])
+            };
+        });
+    }
+
+    var partsFmt = new Intl.DateTimeFormat('en-GB', {
+        timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit',
+        hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23'
+    });
+    var dayFmt = new Intl.DateTimeFormat('en-CA', {
+        timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit'
+    });
+    var hmFmt = new Intl.DateTimeFormat('en-GB', {
+        timeZone: TZ, hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
+    });
+
+    function dayOf(ms) { return dayFmt.format(new Date(ms)); }
+
+    function pad(n) { return (n < 10 ? '0' : '') + n; }
+
+    function addDays(day, count) {
+        var p = day.split('-').map(Number);
+        var moved = new Date(Date.UTC(p[0], p[1] - 1, p[2] + count));
+        return moved.getUTCFullYear() + '-' + pad(moved.getUTCMonth() + 1) + '-' + pad(moved.getUTCDate());
+    }
+
+    function isFriday(day) {
+        var p = day.split('-').map(Number);
+        return new Date(Date.UTC(p[0], p[1] - 1, p[2])).getUTCDay() === 5;
+    }
+
+    function cairoOffset(instant) {
+        var parts = partsFmt.formatToParts(new Date(instant));
+        var pick = function (type) {
+            for (var i = 0; i < parts.length; i++) if (parts[i].type === type) return Number(parts[i].value);
+            return 0;
+        };
+        return Date.UTC(pick('year'), pick('month') - 1, pick('day'),
+            pick('hour'), pick('minute'), pick('second')) - instant;
+    }
+
+    function instantOf(day, minutes) {
+        var p = day.split('-').map(Number);
+        var wall = Date.UTC(p[0], p[1] - 1, p[2], Math.floor(minutes / 60), minutes % 60, 0);
+        var guess = wall - cairoOffset(wall);
+        return wall - cairoOffset(guess);
+    }
+
+    function clockOf(ms) {
+        var bits = hmFmt.format(new Date(ms)).split(':');
+        var h = Number(bits[0]);
+        var m = Number(bits[1]);
+        var suffix = h < 12 ? 'ص' : 'م';
+        var shown = h % 12;
+        if (shown === 0) shown = 12;
+        return shown + ':' + pad(m) + ' ' + suffix;
+    }
+
+    var prayerCache = { day: null, list: null };
+
+    function prayersFor(day) {
+        if (prayerCache.day === day) return prayerCache.list;
+        var row = BY_DATE[day];
+        var list = null;
+        if (row) {
+            list = [
+                { key: 'fajr', name: 'الفجر', at: instantOf(day, row.fajr) },
+                { key: 'dhuhr', name: isFriday(day) ? 'الجمعة' : 'الظهر', at: instantOf(day, row.dhuhr) },
+                { key: 'asr', name: 'العصر', at: instantOf(day, row.asr) },
+                { key: 'maghrib', name: 'المغرب', at: instantOf(day, row.maghrib) },
+                { key: 'isha', name: 'العشاء', at: instantOf(day, row.isha) }
+            ];
+        }
+        prayerCache = { day: day, list: list };
+        return list;
+    }
+
+    /* The adhkar day turns over at Fajr, not at midnight. */
+    function sessionDay(now) {
+        var day = dayOf(now);
+        var list = prayersFor(day);
+        if (!list) {
+            // no table row (past 2028): fall back to a plain 4am rollover
+            return now < instantOf(day, 240) ? addDays(day, -1) : day;
+        }
+        return now < list[0].at ? addDays(day, -1) : day;
+    }
+
+    function pickSet(now) {
+        var list = prayersFor(dayOf(now));
+        if (!list) {
+            var hour = Number(hmFmt.format(new Date(now)).split(':')[0]);
+            return hour >= 4 && hour < 13 ? 'صباح' : 'مساء';
+        }
+        return now >= list[0].at && now < list[2].at ? 'صباح' : 'مساء';
+    }
 
     /* ---------------- saved state ---------------- */
 
@@ -18,33 +137,45 @@
         return counts;
     }
 
-    function normalize(value) {
-        var next = { set: 'مساء', idx: 0, c: blankCounts() };
-        if (!value || typeof value !== 'object') return next;
-        if (value.set === 'صباح' || value.set === 'مساء') next.set = value.set;
+    function emptyState(day) {
+        var idx = {};
+        SETS.forEach(function (name) { idx[name] = 0; });
+        return { v: 2, day: day, set: null, idx: idx, c: blankCounts() };
+    }
+
+    function normalize(raw, day, legacy) {
+        if (!raw || typeof raw !== 'object') return emptyState(day);
+        if (!legacy && raw.day !== day) return emptyState(day);
+        var next = emptyState(day);
+        if (raw.set === 'صباح' || raw.set === 'مساء') next.set = raw.set;
         SETS.forEach(function (name) {
-            var stored = value.c && Array.isArray(value.c[name]) ? value.c[name] : [];
-            next.c[name] = ADHKAR[name].map(function (item, index) {
-                var count = Number(stored[index]);
-                if (!isFinite(count) || count <= 0) return 0;
-                return Math.min(Math.floor(count), item.n);
+            var stored = raw.c && Array.isArray(raw.c[name]) ? raw.c[name] : [];
+            next.c[name] = ADHKAR[name].map(function (item, i) {
+                var value = Number(stored[i]);
+                if (!isFinite(value) || value <= 0) return 0;
+                return Math.min(Math.floor(value), item.n);
             });
+            var at = legacy ? (raw.set === name ? raw.idx : 0) : (raw.idx && raw.idx[name]);
+            at = Number(at);
+            if (isFinite(at)) next.idx[name] = Math.min(Math.max(0, Math.floor(at)), ADHKAR[name].length);
         });
-        var idx = Number(value.idx);
-        if (isFinite(idx)) next.idx = Math.min(Math.max(0, Math.floor(idx)), ADHKAR[next.set].length);
         return next;
     }
 
     function read() {
         try {
-            return JSON.parse(window.localStorage.getItem(KEY) || 'null');
+            var raw = window.localStorage.getItem(KEY);
+            if (raw) return normalize(JSON.parse(raw), sessionDay(Date.now()), false);
+            var old = window.localStorage.getItem(LEGACY_KEY);
+            if (old) return normalize(JSON.parse(old), sessionDay(Date.now()), true);
         } catch (e) {
             storageOk = false;
-            return null;
         }
+        return emptyState(sessionDay(Date.now()));
     }
 
-    var state = normalize(read());
+    var state = read();
+    if (!state.set) state.set = pickSet(Date.now());
 
     function save() {
         try {
@@ -65,18 +196,23 @@
         nextTomorrow: id('nextTomorrow'),
         countdown: id('countdown'),
         strip: id('strip'),
+        top: id('top'),
         tabs: Array.prototype.slice.call(document.querySelectorAll('.tab')),
         progress: id('progress'),
         bar: id('bar'),
+        barfill: id('barfill'),
         storage: id('storage'),
         read: id('read'),
         name: id('name'),
         text: id('text'),
         note: id('note'),
+        tapbar: id('tapbar'),
         tap: id('tap'),
         fill: id('fill'),
         count: id('count'),
         hint: id('hint'),
+        plus: id('plus'),
+        undo: id('undo'),
         nav: id('nav'),
         prev: id('prev'),
         next: id('next'),
@@ -95,7 +231,8 @@
 
     function render() {
         var list = ADHKAR[state.set];
-        var finished = state.idx >= list.length;
+        var at = state.idx[state.set];
+        var finished = at >= list.length;
 
         el.tabs.forEach(function (tab) {
             var on = tab.dataset.set === state.set;
@@ -103,10 +240,13 @@
             tab.setAttribute('aria-pressed', on ? 'true' : 'false');
         });
 
+        var doneCount = finished ? list.length : at;
         el.progress.textContent = finished
-            ? 'خلصت'
-            : 'الذكر ' + (state.idx + 1) + ' من ' + list.length;
-        el.bar.style.width = Math.round(((finished ? list.length : state.idx) / list.length) * 100) + '%';
+            ? 'خلصت أذكار ' + state.set
+            : 'الذكر ' + (at + 1) + ' من ' + list.length;
+        var pct = Math.round((doneCount / list.length) * 100);
+        el.barfill.style.width = pct + '%';
+        el.bar.setAttribute('aria-valuenow', String(pct));
 
         if (!storageOk) {
             el.storage.hidden = false;
@@ -115,20 +255,20 @@
 
         if (finished) {
             el.read.hidden = true;
-            el.tap.hidden = true;
+            el.tapbar.hidden = true;
             el.nav.hidden = true;
             el.done.hidden = false;
             el.doneSub.textContent = 'كل أذكار ' + state.set + ' خلصت.';
             return;
         }
 
-        var item = list[state.idx];
-        var count = state.c[state.set][state.idx];
+        var item = list[at];
+        var count = state.c[state.set][at];
         var reached = count >= item.n;
 
         el.done.hidden = true;
         el.read.hidden = false;
-        el.tap.hidden = false;
+        el.tapbar.hidden = false;
         el.nav.hidden = false;
 
         el.name.textContent = item.t;
@@ -142,180 +282,124 @@
 
         el.tap.classList.toggle('is-done', reached);
         el.count.textContent = reached ? '✓' : count + ' / ' + item.n;
-        el.hint.textContent = reached ? 'التالي' : 'دوس لما تخلص';
+        el.hint.textContent = reached ? 'دوس للذكر اللي بعده' : 'دوس بعد كل مرة';
         el.fill.style.width = Math.min(100, Math.round((count / item.n) * 100)) + '%';
-        el.tap.setAttribute('aria-label', reached ? 'الذكر التالي' : 'عدّ التكرار: ' + count + ' من ' + item.n);
-        el.prev.disabled = state.idx === 0;
+        el.tap.setAttribute('aria-label', reached
+            ? 'خلصت الذكر ده، دوس للذكر اللي بعده'
+            : 'عدّاد التكرار: ' + count + ' من ' + item.n + '. دوس بعد كل مرة');
+
+        el.plus.hidden = !(item.n >= 20 && !reached);
+        el.undo.hidden = count === 0;
+        el.prev.disabled = at === 0;
+        el.next.disabled = false;
     }
 
-    function goTo(index) {
+    function scrollToTop() {
+        try {
+            el.top.scrollIntoView({ block: 'start', behavior: 'smooth' });
+        } catch (e) {
+            window.scrollTo(0, 0);
+        }
+    }
+
+    function goTo(index, keepScroll) {
         var list = ADHKAR[state.set];
-        state.idx = Math.min(Math.max(0, index), list.length);
+        var before = state.idx[state.set];
+        state.idx[state.set] = Math.min(Math.max(0, index), list.length);
         save();
         render();
+        if (!keepScroll && state.idx[state.set] !== before) scrollToTop();
     }
 
     function chooseSet(name) {
         if (name === state.set) return;
         state.set = name;
-        state.idx = 0;
         save();
         render();
+        scrollToTop();
     }
 
     function tap() {
         var list = ADHKAR[state.set];
-        if (state.idx >= list.length) return;
-        var item = list[state.idx];
-        var count = state.c[state.set][state.idx];
+        var at = state.idx[state.set];
+        if (at >= list.length) return;
+        var item = list[at];
+        var count = state.c[state.set][at];
 
         if (count >= item.n) {
             buzz(10);
-            goTo(state.idx + 1);
+            goTo(at + 1);
             return;
         }
 
-        var next = count + 1;
-        state.c[state.set][state.idx] = next;
+        var next = Math.min(count + 1, item.n);
+        state.c[state.set][at] = next;
         buzz(next === item.n ? [30, 50, 30, 50, 90] : 12);
         save();
         render();
+    }
 
-        if (next === item.n) {
-            var set = state.set;
-            var index = state.idx;
-            window.setTimeout(function () {
-                if (state.set !== set || state.idx !== index) return;
-                if (state.c[set][index] >= ADHKAR[set][index].n) goTo(index + 1);
-            }, 650);
-        }
+    function addTen() {
+        var list = ADHKAR[state.set];
+        var at = state.idx[state.set];
+        if (at >= list.length) return;
+        var item = list[at];
+        var next = Math.min(state.c[state.set][at] + 10, item.n);
+        state.c[state.set][at] = next;
+        buzz(next === item.n ? [30, 50, 30, 50, 90] : 12);
+        save();
+        render();
+    }
+
+    function resetOne() {
+        state.c[state.set][state.idx[state.set]] = 0;
+        save();
+        render();
     }
 
     function restart() {
         state.c[state.set] = ADHKAR[state.set].map(function () { return 0; });
-        state.idx = 0;
+        state.idx[state.set] = 0;
         save();
         render();
+        scrollToTop();
     }
 
     el.tap.addEventListener('click', tap);
-    el.prev.addEventListener('click', function () { goTo(state.idx - 1); });
-    el.next.addEventListener('click', function () { goTo(state.idx + 1); });
+    el.plus.addEventListener('click', addTen);
+    el.undo.addEventListener('click', resetOne);
+    el.prev.addEventListener('click', function () { goTo(state.idx[state.set] - 1); });
+    el.next.addEventListener('click', function () { goTo(state.idx[state.set] + 1); });
     el.again.addEventListener('click', restart);
     el.tabs.forEach(function (tab) {
         tab.addEventListener('click', function () { chooseSet(tab.dataset.set); });
     });
 
-    /* ---------------- prayer times ---------------- */
-
-    var CAIRO = 'Africa/Cairo';
-    var dateFmt = new Intl.DateTimeFormat('en-CA', { timeZone: CAIRO, year: 'numeric', month: '2-digit', day: '2-digit' });
-    var clockFmt = new Intl.DateTimeFormat('en-GB', { timeZone: CAIRO, hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' });
-    var partsFmt = new Intl.DateTimeFormat('en-GB', {
-        timeZone: CAIRO, year: 'numeric', month: '2-digit', day: '2-digit',
-        hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23'
-    });
-
-    var DAYS = window.PRAYER_RAW.trim().split('\n').map(function (line) {
-        var parts = line.trim().split(/\s+/);
-        return {
-            date: parts[0],
-            fajr: minutes(parts[1]),
-            dhuhr: minutes(parts[3]),
-            asr: minutes(parts[4]),
-            maghrib: minutes(parts[5]),
-            isha: minutes(parts[6])
-        };
-    });
-
-    var BY_DATE = {};
-    DAYS.forEach(function (day) { BY_DATE[day.date] = day; });
-
-    function minutes(hhmm) {
-        var bits = hhmm.split(':');
-        return Number(bits[0]) * 60 + Number(bits[1]);
-    }
-
-    function cairoDate(now) { return dateFmt.format(now); }
-
-    function cairoSeconds(now) {
-        var bits = clockFmt.format(now).split(':');
-        return Number(bits[0]) * 3600 + Number(bits[1]) * 60 + Number(bits[2]);
-    }
-
-    function cairoOffset(instant) {
-        var parts = partsFmt.formatToParts(new Date(instant));
-        var value = function (type) {
-            for (var i = 0; i < parts.length; i++) if (parts[i].type === type) return Number(parts[i].value);
-            return 0;
-        };
-        return Date.UTC(value('year'), value('month') - 1, value('day'), value('hour'), value('minute'), value('second')) - instant;
-    }
-
-    function cairoInstant(date, mins, now) {
-        var bits = date.split('-').map(Number);
-        var wall = Date.UTC(bits[0], bits[1] - 1, bits[2], Math.floor(mins / 60), mins % 60, 0);
-        var guess = wall - cairoOffset(now.getTime());
-        return wall - cairoOffset(guess);
-    }
-
-    function shiftDate(date, days) {
-        var bits = date.split('-').map(Number);
-        var moved = new Date(Date.UTC(bits[0], bits[1] - 1, bits[2] + days));
-        var m = String(moved.getUTCMonth() + 1);
-        var d = String(moved.getUTCDate());
-        return moved.getUTCFullYear() + '-' + (m.length < 2 ? '0' + m : m) + '-' + (d.length < 2 ? '0' + d : d);
-    }
-
-    function isFriday(date) {
-        var bits = date.split('-').map(Number);
-        return new Date(Date.UTC(bits[0], bits[1] - 1, bits[2])).getUTCDay() === 5;
-    }
-
-    function slotsFor(date) {
-        var day = BY_DATE[date];
-        if (!day) return [];
-        var noon = isFriday(date) ? 'الجمعة' : 'الظهر';
-        return [
-            { key: 'fajr', name: 'الفجر', minutes: day.fajr, date: date },
-            { key: 'dhuhr', name: noon, minutes: day.dhuhr, date: date },
-            { key: 'asr', name: 'العصر', minutes: day.asr, date: date },
-            { key: 'maghrib', name: 'المغرب', minutes: day.maghrib, date: date },
-            { key: 'isha', name: 'العشاء', minutes: day.isha, date: date }
-        ];
-    }
-
-    function clock(mins) {
-        var hour = Math.floor(mins / 60);
-        var minute = mins % 60;
-        var suffix = hour < 12 ? 'ص' : 'م';
-        var shown = hour % 12 === 0 ? 12 : hour % 12;
-        return shown + ':' + (minute < 10 ? '0' + minute : minute) + ' ' + suffix;
-    }
+    /* ---------------- prayer panel ---------------- */
 
     function countdownText(ms) {
         var total = Math.max(0, Math.floor(ms / 1000));
         var hours = Math.floor(total / 3600);
         var mins = Math.floor((total % 3600) / 60);
         var secs = total % 60;
-        var tail = (mins < 10 ? '0' + mins : mins) + ':' + (secs < 10 ? '0' + secs : secs);
+        var tail = pad(mins) + ':' + pad(secs);
         return hours > 0 ? hours + ':' + tail : tail;
     }
 
-    var painted = { date: null, next: null };
+    var painted = { day: null, next: null };
 
-    function paintStrip(slots, next, today, seconds) {
+    function paintStrip(list, next, now) {
         el.strip.textContent = '';
-        slots.forEach(function (slot) {
+        list.forEach(function (slot) {
             var li = document.createElement('li');
-            if (next && next.key === slot.key && next.date === today) li.className = 'is-next';
-            else if (slot.minutes * 60 <= seconds) li.className = 'is-past';
+            if (next && next.key === slot.key) li.className = 'is-next';
+            else if (slot.at <= now) li.className = 'is-past';
             var name = document.createElement('span');
             name.className = 'strip-name';
             name.textContent = slot.name;
             var time = document.createElement('span');
             time.className = 'strip-time';
-            time.textContent = clock(slot.minutes);
+            time.textContent = clockOf(slot.at);
             li.appendChild(name);
             li.appendChild(time);
             el.strip.appendChild(li);
@@ -323,39 +407,49 @@
     }
 
     function tick() {
-        var now = new Date();
-        var today = cairoDate(now);
-        if (!BY_DATE[today]) {
+        var now = Date.now();
+
+        var day = sessionDay(now);
+        if (day !== state.day) {
+            state = emptyState(day);
+            state.set = pickSet(now);
+            save();
+            render();
+        }
+
+        var today = dayOf(now);
+        var list = prayersFor(today);
+        if (!list) {
             el.prayers.hidden = true;
             return;
         }
         el.prayers.hidden = false;
-
-        var slots = slotsFor(today);
-        var seconds = cairoSeconds(now);
         var next = null;
-        for (var i = 0; i < slots.length; i++) {
-            if (slots[i].minutes * 60 > seconds) { next = slots[i]; break; }
+        for (var i = 0; i < list.length; i++) {
+            if (list[i].at > now) { next = list[i]; break; }
         }
+        var tomorrow = false;
         if (!next) {
-            var tomorrow = shiftDate(today, 1);
-            var early = slotsFor(tomorrow);
-            if (early.length) next = early[0];
+            var ahead = prayersFor(addDays(today, 1));
+            if (!ahead) {
+                el.prayers.hidden = true;
+                return;
+            }
+            next = ahead[0];
+            tomorrow = true;
         }
 
-        var key = next ? next.key + next.date : '';
-        if (painted.date !== today || painted.next !== key) {
-            paintStrip(slots, next, today, seconds);
-            painted.date = today;
+        var key = next.key + dayOf(next.at);
+        if (painted.day !== today || painted.next !== key) {
+            paintStrip(list, next, now);
+            painted.day = today;
             painted.next = key;
         }
 
-        if (next) {
-            el.nextName.textContent = next.name;
-            el.nextTime.textContent = clock(next.minutes);
-            el.nextTomorrow.hidden = next.date === today;
-            el.countdown.textContent = countdownText(cairoInstant(next.date, next.minutes, now) - now.getTime());
-        }
+        el.nextName.textContent = next.name;
+        el.nextTime.textContent = clockOf(next.at);
+        el.nextTomorrow.hidden = !tomorrow;
+        el.countdown.textContent = countdownText(next.at - now);
     }
 
     /* ---------------- start ---------------- */
@@ -365,6 +459,13 @@
     window.setInterval(tick, 1000);
 
     if ('serviceWorker' in navigator) {
+        var hadController = !!navigator.serviceWorker.controller;
+        var reloading = false;
+        navigator.serviceWorker.addEventListener('controllerchange', function () {
+            if (!hadController || reloading) return;
+            reloading = true;
+            window.location.reload();
+        });
         window.addEventListener('load', function () {
             navigator.serviceWorker.register('./sw.js').catch(function () { /* offline support is a bonus */ });
         });
