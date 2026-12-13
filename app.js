@@ -257,7 +257,14 @@
         wirdPrev: id('wirdPrev'),
         wirdNext: id('wirdNext'),
         wirdDone: id('wirdDone'),
-        wirdToday: id('wirdToday')
+        wirdToday: id('wirdToday'),
+        surahs: id('surahs'),
+        surahTitle: id('surahTitle'),
+        surahSub: id('surahSub'),
+        surahBody: id('surahBody'),
+        surahbar: id('surahbar'),
+        surahBack: id('surahBack'),
+        openSurahs: id('openSurahs')
     };
 
     /* ---------------- adhkar ---------------- */
@@ -299,6 +306,8 @@
 
         el.wird.hidden = true;
         el.wirdbar.hidden = true;
+        el.surahs.hidden = true;
+        el.surahbar.hidden = true;
         el.progress.hidden = false;
         el.bar.hidden = false;
 
@@ -345,6 +354,8 @@
         } else {
             el.note.hidden = true;
         }
+
+        el.openSurahs.hidden = !(item.surahs && item.surahs.length);
 
         if (item.src) {
             el.src.hidden = false;
@@ -592,6 +603,56 @@
         el.wirdBody.textContent = '';
         el.wirdBody.appendChild(body);
     }
+
+    function openSurahs() {
+        var list = ADHKAR[state.set];
+        var item = list[state.idx[state.set]];
+        if (!item || !item.surahs || !item.surahs.length) return;
+        var data = window.ADHKAR_SURAHS || {};
+
+        el.read.hidden = true;
+        el.tapbar.hidden = true;
+        el.nav.hidden = true;
+        el.done.hidden = true;
+        el.surahs.hidden = false;
+        el.surahbar.hidden = false;
+
+        var total = 0;
+        item.surahs.forEach(function (n) { if (data[n]) total += data[n].ayahs.length; });
+        el.surahTitle.textContent = 'السورتان';
+        el.surahSub.textContent = arabicNumber(total) + ' آية، الرسم العثماني';
+
+        var body = document.createDocumentFragment();
+        item.surahs.forEach(function (n) {
+            var surah = data[n];
+            if (!surah) return;
+            var head = document.createElement('p');
+            head.className = 'wird-surah';
+            head.textContent = surah.name;
+            body.appendChild(head);
+            surah.ayahs.forEach(function (ayah) {
+                var p = document.createElement('p');
+                p.className = 'wird-ayah';
+                p.appendChild(document.createTextNode(ayah[1] + ' '));
+                var num = document.createElement('span');
+                num.className = 'wird-num';
+                num.textContent = '\uFD3F' + arabicNumber(ayah[0]) + '\uFD3E';
+                p.appendChild(num);
+                body.appendChild(p);
+            });
+        });
+        el.surahBody.textContent = '';
+        el.surahBody.appendChild(body);
+        try { el.top.scrollIntoView({ block: 'start', behavior: 'smooth' }); } catch (e) { window.scrollTo(0, 0); }
+    }
+
+    el.openSurahs.addEventListener('click', openSurahs);
+    el.surahBack.addEventListener('click', function () {
+        el.surahs.hidden = true;
+        el.surahbar.hidden = true;
+        render();
+        try { el.top.scrollIntoView({ block: 'start', behavior: 'smooth' }); } catch (e) { window.scrollTo(0, 0); }
+    });
 
     function wirdStep(delta) {
         var today = rubForDay(dayOf(Date.now()));
