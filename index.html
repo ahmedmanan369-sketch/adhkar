@@ -15,6 +15,7 @@
 <meta name="apple-mobile-web-app-title" content="أذكار">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="mobile-web-app-capable" content="yes">
+<script src="./fonts.js"></script>
 <link rel="stylesheet" href="./app.css">
 </head>
 <body>
@@ -41,6 +42,7 @@
         <p class="text" id="text"></p>
         <p class="note" id="note" hidden></p>
         <p class="src" id="src" hidden></p>
+        <button type="button" class="open-surahs" id="openSurahs" hidden>اقرأ السورتين</button>
     </div>
 
     <section class="wird" id="wird" hidden aria-label="الورد">
@@ -59,6 +61,18 @@
         </div>
         <button type="button" class="wird-done" id="wirdDone">خلصت ورد النهاردة</button>
         <button type="button" class="wird-today" id="wirdToday" hidden>ارجع لورد النهاردة</button>
+    </div>
+
+    <section class="surahs" id="surahs" hidden aria-label="السورتان">
+        <div class="wird-head">
+            <p class="wird-title" id="surahTitle"></p>
+            <p class="wird-sub" id="surahSub"></p>
+        </div>
+        <div class="wird-body" id="surahBody"></div>
+    </section>
+
+    <div class="wirdbar" id="surahbar" hidden>
+        <button type="button" class="wird-done" id="surahBack">رجوع للذكر</button>
     </div>
 
     <div class="tapbar" id="tapbar">
