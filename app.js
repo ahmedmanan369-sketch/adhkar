@@ -268,6 +268,23 @@
         } catch (e) { /* vibration is optional */ }
     }
 
+
+    function renderBody(text) {
+        el.text.textContent = '';
+        var lines = String(text).split('\n');
+        lines.forEach(function (line, index) {
+            if (index) el.text.appendChild(document.createElement('br'));
+            if (/^\s*سورة\s/.test(line)) {
+                var head = document.createElement('span');
+                head.className = 'text-head';
+                head.textContent = line.trim();
+                el.text.appendChild(head);
+            } else {
+                el.text.appendChild(document.createTextNode(line));
+            }
+        });
+    }
+
     function render() {
         el.tabs.forEach(function (tab) {
             var on = tab.dataset.set === state.set;
@@ -321,7 +338,7 @@
         el.nav.hidden = false;
 
         el.name.textContent = item.t;
-        el.text.textContent = item.x;
+        renderBody(item.x);
         if (item.note) {
             el.note.hidden = false;
             el.note.textContent = item.note;
@@ -518,6 +535,7 @@
 
         el.wirdTitle.textContent = 'الورد ' + arabicNumber(rub) + ' من ' + arabicNumber(WIRD_COUNT);
         el.wirdDone.classList.toggle('is-done', state.wirdDone === todayDay);
+        el.wirdDone.setAttribute('aria-pressed', state.wirdDone === todayDay ? 'true' : 'false');
         el.wirdDone.textContent = state.wirdDone === todayDay ? 'خلصت ورد النهاردة ✓' : 'خلصت ورد النهاردة';
         el.wirdToday.hidden = rub === today;
         el.wirdPrev.disabled = rub <= 1;
