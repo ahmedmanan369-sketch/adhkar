@@ -110,6 +110,19 @@ button { font-family: inherit; touch-action: manipulation; }
 }
 .note { margin: 0; font-size: 13px; line-height: 20px; color: var(--ink-2); }
 .note[hidden] { display: none; }
+.text-head {
+    display: block;
+    margin: 16px 0 8px;
+    padding: 5px 10px;
+    border-radius: 8px;
+    background: var(--raised);
+    font-family: var(--arabic);
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 1.7;
+    text-align: center;
+    color: var(--ink-2);
+}
 .src { margin: 0; font-size: 11.5px; line-height: 18px; color: var(--ink-2); }
 .src[hidden] { display: none; }
 
