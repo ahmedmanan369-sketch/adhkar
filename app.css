@@ -12,8 +12,8 @@
     --raised: #f6f2ef;
     --tap-bg: #4d3533;
     --tap-ink: #fdfcfb;
-    --arabic: "SF Arabic", "Noto Sans Arabic", "Segoe UI", Tahoma, sans-serif;
-    --naskh: "Noto Naskh Arabic", "SF Arabic", "Geeza Pro", "Traditional Arabic", serif;
+    --arabic: "Amiri", "Noto Naskh Arabic", "SF Arabic", "Segoe UI", Tahoma, serif;
+    --naskh: "Amiri", "Noto Naskh Arabic", "SF Arabic", "Geeza Pro", serif;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -68,14 +68,14 @@ button { font-family: inherit; touch-action: manipulation; }
 .prayer-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
 .prayer-next { margin: 0; display: flex; align-items: baseline; gap: 8px; font-size: 17px; font-weight: 600; }
 .prayer-next bdi { font-size: 15px; font-weight: 400; color: var(--ink-2); }
-.prayer-tomorrow { font-size: 12px; font-weight: 400; color: var(--ink-2); }
+.prayer-tomorrow { font-size: 13px; font-weight: 400; color: var(--ink-2); }
 .countdown { margin: 0; display: flex; align-items: baseline; gap: 4px; font-size: 15px; font-weight: 600; color: var(--teal-strong); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.countdown-label { font-size: 11px; font-weight: 400; color: var(--ink-2); }
+.countdown-label { font-size: 12px; font-weight: 400; color: var(--ink-2); }
 .strip { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; margin: 0; padding: 0; list-style: none; }
 .strip li { display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 6px 2px; border-radius: 10px; background: var(--raised); }
 .strip li.is-next { background: var(--teal-wash); box-shadow: inset 0 0 0 1px var(--teal-strong); }
-.strip-name { font-size: 11px; line-height: 16px; color: var(--ink-2); }
-.strip-time { font-size: 12px; line-height: 18px; font-weight: 600; color: var(--ink); direction: ltr; white-space: nowrap; }
+.strip-name { font-size: 12px; line-height: 16px; color: var(--ink-2); }
+.strip-time { font-size: 13px; line-height: 18px; font-weight: 600; color: var(--ink); direction: ltr; white-space: nowrap; }
 .strip li.is-next .strip-name { color: var(--teal-strong); font-weight: 600; }
 .strip li.is-past .strip-name, .strip li.is-past .strip-time { color: var(--ink-3); font-weight: 400; }
 
@@ -87,14 +87,14 @@ button { font-family: inherit; touch-action: manipulation; }
     flex: 1; min-height: 42px; padding: 0 6px;
     border: 1px solid var(--hairline); border-radius: 6px;
     background: var(--white); color: var(--ink);
-    font-size: 13.5px; font-weight: 400; cursor: pointer;
+    font-size: 14.5px; font-weight: 400; cursor: pointer;
 }
 .tab.is-on { background: var(--teal-strong); border-color: var(--teal-strong); color: var(--white); font-weight: 600; }
 @media (prefers-color-scheme: dark) { .tab.is-on { color: #14201c; } }
-.progress { margin: 0; font-size: 13px; line-height: 20px; color: var(--ink-2); }
+.progress { margin: 0; font-size: 14px; line-height: 20px; color: var(--ink-2); }
 .bar { height: 4px; border-radius: 999px; background: var(--ink-5); overflow: hidden; }
 .bar span { display: block; height: 100%; border-radius: 999px; background: var(--teal-strong); transition: width 0.2s ease; }
-.storage { margin: 0; font-size: 12px; line-height: 18px; color: var(--ink-2); }
+.storage { margin: 0; font-size: 13px; line-height: 18px; color: var(--ink-2); }
 .storage[hidden] { display: none; }
 
 /* ---------- dhikr text ---------- */
@@ -108,7 +108,7 @@ button { font-family: inherit; touch-action: manipulation; }
     white-space: pre-wrap;
     overflow-wrap: break-word;
 }
-.note { margin: 0; font-size: 13px; line-height: 20px; color: var(--ink-2); }
+.note { margin: 0; font-size: 14px; line-height: 20px; color: var(--ink-2); }
 .note[hidden] { display: none; }
 .text-head {
     display: block;
@@ -123,7 +123,7 @@ button { font-family: inherit; touch-action: manipulation; }
     text-align: center;
     color: var(--ink-2);
 }
-.src { margin: 0; font-size: 11.5px; line-height: 18px; color: var(--ink-2); }
+.src { margin: 0; font-size: 12.5px; line-height: 18px; color: var(--ink-2); }
 .src[hidden] { display: none; }
 
 /* ---------- Quran wird ---------- */
@@ -131,7 +131,7 @@ button { font-family: inherit; touch-action: manipulation; }
 .wird[hidden] { display: none; }
 .wird-head { display: flex; flex-direction: column; gap: 2px; }
 .wird-title { margin: 0; font-size: 17px; font-weight: 600; }
-.wird-sub { margin: 0; font-size: 12px; color: var(--ink-2); }
+.wird-sub { margin: 0; font-size: 13px; color: var(--ink-2); }
 .wird-body { display: flex; flex-direction: column; gap: 2px; }
 .wird-surah {
     margin: 14px 0 6px;
@@ -163,6 +163,20 @@ button { font-family: inherit; touch-action: manipulation; }
     vertical-align: middle;
     white-space: nowrap;
 }
+.open-surahs {
+    align-self: flex-start;
+    min-height: 40px;
+    padding: 0 14px;
+    border: 1px solid var(--hairline);
+    border-radius: 10px;
+    background: var(--white);
+    color: var(--ink);
+    font-size: 14px;
+    cursor: pointer;
+}
+.open-surahs[hidden] { display: none; }
+.surahs { display: flex; flex-direction: column; gap: 10px; }
+.surahs[hidden] { display: none; }
 .wird-msg { margin: 0; padding: 12px 0; font-size: 13px; color: var(--ink-2); }
 .wird-msg[hidden] { display: none; }
 .wirdbar {
@@ -202,7 +216,7 @@ button { font-family: inherit; touch-action: manipulation; }
 }
 .wird-today[hidden] { display: none; }
 
-.sources { font-size: 12px; line-height: 19px; color: var(--ink-2); }
+.sources { font-size: 13px; line-height: 19px; color: var(--ink-2); }
 .sources summary { cursor: pointer; padding: 6px 0; }
 .sources ul { margin: 0; padding-inline-start: 18px; display: flex; flex-direction: column; gap: 6px; }
 
@@ -264,7 +278,7 @@ button { font-family: inherit; touch-action: manipulation; }
 .done-sub { margin: 0; font-size: 14px; color: var(--ink-2); }
 .done .navbtn { flex: 0 0 auto; }
 
-.closing { margin: 0; font-size: 12px; line-height: 18px; color: var(--ink-3); }
+.closing { margin: 0; font-size: 13px; line-height: 18px; color: var(--ink-3); }
 
 @media (max-width: 380px) {
     .app { padding: 12px 12px calc(16px + env(safe-area-inset-bottom)); }
