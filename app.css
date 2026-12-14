@@ -284,8 +284,8 @@ button { font-family: inherit; touch-action: manipulation; }
     .app { padding: 12px 12px calc(16px + env(safe-area-inset-bottom)); }
     .strip { gap: 4px; }
     .strip li { padding: 5px 1px; }
-    .strip-name { font-size: 10px; }
-    .strip-time { font-size: 11px; }
+    .strip-name { font-size: 11px; }
+    .strip-time { font-size: 12px; }
     .prayer-next { font-size: 16px; }
     .countdown { font-size: 14px; }
     .text { font-size: 20px; }
