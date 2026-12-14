@@ -1,12 +1,14 @@
 /* Bump CACHE on every deploy: assets are cache-first, so a new name is what
    makes an installed copy pick up the new files. */
-var CACHE = 'adhkar-v12';
+var CACHE = 'adhkar-v13';
 var ASSETS = [
     './',
     './index.html',
     './app.css',
     './app.js',
-    './fonts.js',
+    './fonts/amiri-regular.css',
+    './fonts/amiri-bold.css',
+    './fonts/amiri-quran.css',
     './data.js',
     './prayers.js',
     './manifest.json',
