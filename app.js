@@ -184,6 +184,16 @@
     var state = read();
     if (!state.set) state.set = pickSet(Date.now());
 
+    /* home-screen shortcuts land here: ./?set=الصباح */
+    (function fromQuery() {
+        try {
+            var m = /[?&]set=([^&]+)/.exec(window.location.search);
+            if (!m) return;
+            var name = decodeURIComponent(m[1]);
+            if (SETS.indexOf(name) >= 0 || name === WIRD) state.set = name;
+        } catch (e) {}
+    })();
+
     function save() {
         try {
             window.localStorage.setItem(KEY, JSON.stringify(state));
@@ -250,6 +260,8 @@
         doneSub: id('doneSub'),
         again: id('again'),
         theme: id('theme'),
+        readprog: id('readprog'),
+        goWird: id('goWird'),
         themeIcon: id('themeIcon'),
         wird: id('wird'),
         wirdTitle: id('wirdTitle'),
@@ -307,6 +319,7 @@
 
         if (state.set === WIRD) {
             renderWird();
+            updateReadProgress();
             return;
         }
 
@@ -339,7 +352,9 @@
             el.tapbar.hidden = true;
             el.nav.hidden = true;
             el.done.hidden = false;
-            el.doneSub.textContent = 'كل أذكار ' + state.set + ' خلصت.';
+            el.doneSub.textContent = 'كل أذكار ' + state.set + ' خلصت، ' + arabicNumber(list.length) + ' ذكر.';
+            if (el.goWird) el.goWird.hidden = state.wirdDone === sessionDay(Date.now());
+            updateReadProgress();
             return;
         }
 
@@ -382,6 +397,7 @@
         el.undo.hidden = count === 0;
         el.prev.disabled = at === 0;
         el.next.disabled = false;
+        updateReadProgress();
     }
 
     function scrollToTop() {
@@ -463,10 +479,43 @@
     el.prev.addEventListener('click', function () { goTo(state.idx[state.set] - 1); });
     el.next.addEventListener('click', function () { goTo(state.idx[state.set] + 1); });
     el.again.addEventListener('click', restart);
+    if (el.goWird) el.goWird.addEventListener('click', function () { chooseSet(WIRD); });
+    window.addEventListener('resize', function () { updateReadProgress(); });
     el.tabs.forEach(function (tab) {
         tab.addEventListener('click', function () { chooseSet(tab.dataset.set); });
     });
 
+
+    /* ---------------- reading progress ---------------- */
+
+    function updateReadProgress() {
+        if (!el.readprog) return;
+        var target = state.set === WIRD ? el.wirdBody : el.read;
+        if (!target || target.hidden) {
+            el.readprog.classList.remove('is-on');
+            return;
+        }
+        var box = target.getBoundingClientRect();
+        var span = box.height - window.innerHeight + 120;
+        if (span < 80) {
+            el.readprog.classList.remove('is-on');
+            return;
+        }
+        var seen = Math.min(Math.max(-box.top + 100, 0), span);
+        var ratio = seen / span;
+        el.readprog.classList.add('is-on');
+        el.readprog.style.transform = 'scaleX(' + Math.min(1, Math.max(0.001, ratio)).toFixed(4) + ')';
+    }
+
+    var progressTick = false;
+    window.addEventListener('scroll', function () {
+        if (progressTick) return;
+        progressTick = true;
+        window.requestAnimationFrame(function () {
+            progressTick = false;
+            updateReadProgress();
+        });
+    }, { passive: true });
 
     /* ---------------- theme ---------------- */
 
