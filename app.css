@@ -12,12 +12,15 @@
     --raised: #f6f2ef;
     --tap-bg: #4d3533;
     --tap-ink: #fdfcfb;
+    --on-teal: #ffffff;
+    --fill-bg: rgba(255, 255, 255, 0.18);
     --arabic: "Amiri", "Noto Naskh Arabic", "SF Arabic", "Segoe UI", Tahoma, serif;
     --naskh: "Amiri", "Noto Naskh Arabic", "SF Arabic", "Geeza Pro", serif;
 }
 
-@media (prefers-color-scheme: dark) {
-    :root {
+/* Theme: follows the system by default. The theme button sets data-theme on
+   <html> to "light" or "dark", which overrides the system either way. */
+:root[data-theme="dark"] {
         --page: #191513;
         --white: #221d1a;
         --ink: #efe7e0;
@@ -31,6 +34,27 @@
         --raised: #2a2421;
         --tap-bg: #8fcbb9;
         --tap-ink: #14201c;
+        --on-teal: #14201c;
+        --fill-bg: rgba(0, 0, 0, 0.14);
+}
+
+@media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+        --page: #191513;
+        --white: #221d1a;
+        --ink: #efe7e0;
+        --ink-2: rgba(239, 231, 224, 0.75);
+        --ink-3: rgba(239, 231, 224, 0.7);
+        --ink-5: rgba(239, 231, 224, 0.08);
+        --hairline: rgba(239, 231, 224, 0.16);
+        --teal: #8fcbb9;
+        --teal-strong: #8fcbb9;
+        --teal-wash: rgba(143, 203, 185, 0.16);
+        --raised: #2a2421;
+        --tap-bg: #8fcbb9;
+        --tap-ink: #14201c;
+        --on-teal: #14201c;
+        --fill-bg: rgba(0, 0, 0, 0.14);
     }
 }
 
@@ -53,6 +77,10 @@ body {
     padding: 14px 16px calc(18px + env(safe-area-inset-bottom));
 }
 button { font-family: inherit; touch-action: manipulation; }
+html { overscroll-behavior-y: none; }
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { transition-duration: 0.001ms !important; animation-duration: 0.001ms !important; }
+}
 
 /* ---------- prayer times ---------- */
 .prayers {
@@ -81,7 +109,16 @@ button { font-family: inherit; touch-action: manipulation; }
 
 /* ---------- tabs + progress ---------- */
 .top { display: flex; flex-direction: column; gap: 8px; }
+.tabrow { display: flex; align-items: stretch; gap: 8px; }
+.theme-btn {
+    flex: 0 0 auto; width: 44px; min-height: 44px;
+    display: flex; align-items: center; justify-content: center;
+    border: 1px solid var(--hairline); border-radius: 6px;
+    background: var(--white); color: var(--ink); cursor: pointer;
+}
+.theme-btn svg { width: 20px; height: 20px; display: block; }
 .tabs {
+    flex: 1 1 auto; min-width: 0;
     display: flex; flex-wrap: nowrap; gap: 8px;
     overflow-x: auto; overflow-y: hidden;
     scroll-snap-type: x proximity; scrollbar-width: none;
@@ -96,8 +133,7 @@ button { font-family: inherit; touch-action: manipulation; }
     background: var(--white); color: var(--ink);
     font-size: 14.5px; font-weight: 400; cursor: pointer;
 }
-.tab.is-on { background: var(--teal-strong); border-color: var(--teal-strong); color: var(--white); font-weight: 600; }
-@media (prefers-color-scheme: dark) { .tab.is-on { color: #14201c; } }
+.tab.is-on { background: var(--teal-strong); border-color: var(--teal-strong); color: var(--on-teal); font-weight: 600; }
 .progress { margin: 0; font-size: 14px; line-height: 20px; color: var(--ink-2); }
 .bar { height: 4px; border-radius: 999px; background: var(--ink-5); overflow: hidden; }
 .bar span { display: block; height: 100%; border-radius: 999px; background: var(--teal-strong); transition: width 0.2s ease; }
@@ -209,8 +245,7 @@ button { font-family: inherit; touch-action: manipulation; }
     font-weight: 600;
     cursor: pointer;
 }
-.wird-done.is-done { background: var(--teal-strong); color: var(--white); }
-@media (prefers-color-scheme: dark) { .wird-done.is-done { color: #14201c; } }
+.wird-done.is-done { background: var(--teal-strong); color: var(--on-teal); }
 .wird-today {
     align-self: center;
     padding: 4px 10px;
@@ -250,10 +285,8 @@ button { font-family: inherit; touch-action: manipulation; }
     cursor: pointer; transition: transform 0.08s ease, background 0.18s ease;
 }
 .tap:active { transform: scale(0.99); }
-.tap.is-done { background: var(--teal-strong); color: var(--white); }
-@media (prefers-color-scheme: dark) { .tap.is-done { color: #14201c; } }
-.fill { position: absolute; inset-block: 0; inset-inline-start: 0; background: rgba(255, 255, 255, 0.18); transition: width 0.18s ease; pointer-events: none; }
-@media (prefers-color-scheme: dark) { .fill { background: rgba(0, 0, 0, 0.14); } }
+.tap.is-done { background: var(--teal-strong); color: var(--on-teal); }
+.fill { position: absolute; inset-block: 0; inset-inline-start: 0; background: var(--fill-bg); transition: width 0.18s ease; pointer-events: none; }
 .count { position: relative; font-size: 34px; font-weight: 600; line-height: 1.15; font-variant-numeric: tabular-nums; }
 .hint { position: relative; font-size: 13px; opacity: 0.9; }
 .plus {
