@@ -35,7 +35,14 @@
     </section>
 
     <div class="top" id="top">
-        <div class="tabs" id="tabs" role="group" aria-label="نوع الأذكار"></div>
+        <div class="tabrow">
+            <div class="tabs" id="tabs" role="group" aria-label="نوع الأذكار"></div>
+            <button type="button" class="theme-btn" id="theme" aria-label="الوضع الليلي" title="الوضع الليلي">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path id="themeIcon" d="M21 12.8A8.5 8.5 0 1 1 11.2 3a6.6 6.6 0 0 0 9.8 9.8z"></path>
+                </svg>
+            </button>
+        </div>
         <p class="progress" id="progress" role="status"></p>
         <div class="bar" id="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="التقدم في الأذكار">
             <span id="barfill"></span>
