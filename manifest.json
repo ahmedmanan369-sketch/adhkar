@@ -1,7 +1,7 @@
 {
-  "name": "أذكار الصباح والمساء",
+  "name": "أذكار — حصن المسلم",
   "short_name": "أذكار",
-  "description": "عدّاد أذكار الصباح والمساء مع مواقيت الصلاة. يعمل بدون إنترنت.",
+  "description": "أذكار الاستيقاظ والصباح والمساء وبعد الصلاة والنوم، مع الورد اليومي ومواقيت الصلاة. يعمل بدون إنترنت.",
   "start_url": "./",
   "scope": "./",
   "id": "./",
@@ -12,8 +12,37 @@
   "dir": "rtl",
   "lang": "ar",
   "icons": [
-    { "src": "./icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
-    { "src": "./icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
-    { "src": "./icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    {
+      "src": "./icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "أذكار الصباح",
+      "url": "./?set=صباح"
+    },
+    {
+      "name": "أذكار المساء",
+      "url": "./?set=مساء"
+    },
+    {
+      "name": "الورد",
+      "url": "./?set=الورد"
+    }
   ]
 }
