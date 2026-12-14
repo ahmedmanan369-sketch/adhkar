@@ -249,6 +249,8 @@
         done: id('done'),
         doneSub: id('doneSub'),
         again: id('again'),
+        theme: id('theme'),
+        themeIcon: id('themeIcon'),
         wird: id('wird'),
         wirdTitle: id('wirdTitle'),
         wirdSub: id('wirdSub'),
@@ -408,6 +410,8 @@
     }
 
     function tap() {
+        reading = true;
+        keepAwake();
         var list = ADHKAR[state.set];
         var at = state.idx[state.set];
         if (at >= list.length) return;
@@ -463,6 +467,108 @@
         tab.addEventListener('click', function () { chooseSet(tab.dataset.set); });
     });
 
+
+    /* ---------------- theme ---------------- */
+
+    var THEME_KEY = 'adhkar.theme';
+    var THEME_ORDER = ['auto', 'dark', 'light'];
+    var THEME_LABEL = {
+        auto: 'الوضع الليلي: تلقائي مع النظام. دوس للتغيير',
+        dark: 'الوضع الليلي مفعّل. دوس للتغيير',
+        light: 'الوضع النهاري مفعّل. دوس للتغيير'
+    };
+    var THEME_ICON = {
+        auto: 'M12 3.6a8.4 8.4 0 1 0 0 16.8 8.4 8.4 0 0 0 0-16.8zM12 3.6v16.8',
+        dark: 'M20.6 13.4A8.6 8.6 0 1 1 10.6 3.4a6.8 6.8 0 0 0 10 10z',
+        light: 'M12 7.6a4.4 4.4 0 1 0 0 8.8 4.4 4.4 0 0 0 0-8.8zM12 2.4v2.2M12 19.4v2.2M4.2 12H2M22 12h-2.2M6.1 6.1 4.5 4.5M19.5 19.5l-1.6-1.6M6.1 17.9l-1.6 1.6M19.5 4.5l-1.6 1.6'
+    };
+
+    function readTheme() {
+        try {
+            var v = window.localStorage.getItem(THEME_KEY);
+            return THEME_ORDER.indexOf(v) >= 0 ? v : 'auto';
+        } catch (e) {
+            return 'auto';
+        }
+    }
+
+    function paintTheme(mode) {
+        var root = document.documentElement;
+        if (mode === 'dark' || mode === 'light') root.setAttribute('data-theme', mode);
+        else root.removeAttribute('data-theme');
+        var meta = document.querySelector('meta[name="theme-color"]');
+        var dark = mode === 'dark' || (mode === 'auto' && window.matchMedia &&
+            window.matchMedia('(prefers-color-scheme: dark)').matches);
+        if (meta) meta.setAttribute('content', dark ? '#191513' : '#fdfcfb');
+        if (el.themeIcon) el.themeIcon.setAttribute('d', THEME_ICON[mode]);
+        if (el.theme) {
+            el.theme.setAttribute('aria-label', THEME_LABEL[mode]);
+            el.theme.title = THEME_LABEL[mode];
+        }
+    }
+
+    var themeMode = readTheme();
+    paintTheme(themeMode);
+
+    if (el.theme) {
+        el.theme.addEventListener('click', function () {
+            themeMode = THEME_ORDER[(THEME_ORDER.indexOf(themeMode) + 1) % THEME_ORDER.length];
+            try { window.localStorage.setItem(THEME_KEY, themeMode); } catch (e) {}
+            paintTheme(themeMode);
+            buzz(8);
+        });
+    }
+
+    /* ---------------- keep the screen awake while reading ---------------- */
+
+    var wakeLock = null;
+    var reading = false;
+
+    function keepAwake() {
+        if (!reading || document.hidden || !navigator.wakeLock || wakeLock) return;
+        try {
+            navigator.wakeLock.request('screen').then(function (lock) {
+                wakeLock = lock;
+                lock.addEventListener('release', function () { wakeLock = null; });
+            }).catch(function () {});
+        } catch (e) {}
+    }
+
+    function dropAwake() {
+        if (!wakeLock) return;
+        try { wakeLock.release(); } catch (e) {}
+        wakeLock = null;
+    }
+
+    document.addEventListener('visibilitychange', function () {
+        if (document.hidden) dropAwake();
+        else keepAwake();
+    });
+
+    /* ---------------- swipe between adhkar ---------------- */
+
+    (function swipe() {
+        var area = el.read;
+        var sx = 0, sy = 0, started = 0, tracking = false;
+        area.addEventListener('touchstart', function (e) {
+            if (e.touches.length !== 1) return;
+            sx = e.touches[0].clientX;
+            sy = e.touches[0].clientY;
+            started = Date.now();
+            tracking = true;
+        }, { passive: true });
+        area.addEventListener('touchend', function (e) {
+            if (!tracking) return;
+            tracking = false;
+            if (state.set === WIRD || Date.now() - started > 900) return;
+            var touch = e.changedTouches[0];
+            var dx = touch.clientX - sx;
+            var dy = touch.clientY - sy;
+            if (Math.abs(dx) < 55 || Math.abs(dy) > 70) return;
+            if (dx < 0) goTo(state.idx[state.set] + 1);
+            else goTo(state.idx[state.set] - 1);
+        }, { passive: true });
+    })();
 
     /* ---------------- Quran wird ---------------- */
 
