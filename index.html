@@ -15,9 +15,13 @@
 <meta name="apple-mobile-web-app-title" content="أذكار">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="mobile-web-app-capable" content="yes">
-<link rel="stylesheet" href="./fonts/amiri-regular.css">
-<link rel="stylesheet" href="./fonts/amiri-bold.css">
-<link rel="stylesheet" href="./fonts/amiri-quran.css">
+<!-- Amiri is embedded in these stylesheets (about 350 KB gzipped). They are loaded
+     without blocking first paint: the app paints in the system Naskh fallback and
+     swaps to Amiri as soon as the faces are ready (font-display: swap). -->
+<link rel="preload" as="style" href="./fonts/amiri-regular.css" onload="this.onload=null;this.rel='stylesheet'">
+<link rel="preload" as="style" href="./fonts/amiri-bold.css" onload="this.onload=null;this.rel='stylesheet'">
+<link rel="preload" as="style" href="./fonts/amiri-quran.css" onload="this.onload=null;this.rel='stylesheet'">
+<noscript><link rel="stylesheet" href="./fonts/amiri-regular.css"><link rel="stylesheet" href="./fonts/amiri-bold.css"><link rel="stylesheet" href="./fonts/amiri-quran.css"></noscript>
 <link rel="stylesheet" href="./app.css">
 </head>
 <body>
