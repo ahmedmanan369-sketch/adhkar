@@ -150,7 +150,7 @@
         if (!raw || typeof raw !== 'object') return emptyState(day);
         if (!legacy && raw.day !== day) return emptyState(day);
         var next = emptyState(day);
-        if (raw.set === 'صباح' || raw.set === 'مساء' || raw.set === WIRD) next.set = raw.set;
+        if (SETS.indexOf(raw.set) >= 0 || raw.set === WIRD) next.set = raw.set;
         var view = Number(raw.wirdView);
         if (isFinite(view) && view >= 1 && view <= WIRD_COUNT) next.wirdView = Math.floor(view);
         if (typeof raw.wirdDone === 'string') next.wirdDone = raw.wirdDone;
@@ -197,6 +197,7 @@
     function id(name) { return document.getElementById(name); }
 
     var TAB_LABEL = {
+        'الاستيقاظ': 'الاستيقاظ',
         'صباح': 'الصباح',
         'مساء': 'المساء',
         'بعد الصلاة': 'بعد الصلاة',
@@ -297,6 +298,9 @@
             var on = tab.dataset.set === state.set;
             tab.classList.toggle('is-on', on);
             tab.setAttribute('aria-pressed', on ? 'true' : 'false');
+            if (on && tab.scrollIntoView) {
+                try { tab.scrollIntoView({ block: 'nearest', inline: 'center' }); } catch (e) {}
+            }
         });
 
         if (state.set === WIRD) {
