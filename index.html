@@ -26,6 +26,7 @@
 </head>
 <body>
 <main class="app">
+    <div class="readprog" id="readprog" aria-hidden="true"></div>
     <section class="prayers" id="prayers" aria-label="مواقيت الصلاة" hidden>
         <div class="prayer-head">
             <p class="prayer-next"><span id="nextName"></span> <bdi id="nextTime"></bdi><span id="nextTomorrow" class="prayer-tomorrow" hidden>بكرة</span></p>
@@ -108,7 +109,10 @@
     <div class="done" id="done" hidden>
         <p class="done-title">خلصت ✓</p>
         <p class="done-sub" id="doneSub"></p>
-        <button type="button" class="navbtn" id="again">من الأول</button>
+        <div class="done-actions">
+            <button type="button" class="navbtn" id="again">من الأول</button>
+            <button type="button" class="navbtn" id="goWird" hidden>الورد بتاع النهاردة</button>
+        </div>
     </div>
 
     <details class="sources">
