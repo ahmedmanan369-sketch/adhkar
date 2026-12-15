@@ -1,6 +1,6 @@
 /* Bump CACHE on every deploy: assets are cache-first, so a new name is what
    makes an installed copy pick up the new files. */
-var CACHE = 'adhkar-v17';
+var CACHE = 'adhkar-v18';
 var ASSETS = [
     './',
     './index.html',
@@ -17,6 +17,8 @@ var ASSETS = [
 ];
 
 self.addEventListener('install', function (event) {
+    // No skipWaiting on purpose: a new version installs, then waits until the
+    // page offers it. An update must never reload the app mid-read.
     event.waitUntil(
         caches.open(CACHE)
             .then(function (cache) {
@@ -30,8 +32,11 @@ self.addEventListener('install', function (event) {
                         .catch(function () { /* one missing file must not kill offline */ });
                 }));
             })
-            .then(function () { return self.skipWaiting(); })
     );
+});
+
+self.addEventListener('message', function (event) {
+    if (event.data === 'skip-waiting') self.skipWaiting();
 });
 
 self.addEventListener('activate', function (event) {
