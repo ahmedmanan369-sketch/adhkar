@@ -84,6 +84,19 @@ html { overscroll-behavior-y: none; }
     *, *::before, *::after { transition-duration: 0.001ms !important; animation-duration: 0.001ms !important; }
 }
 
+/* ---------- update pill ---------- */
+.update-pill {
+    position: fixed; inset-inline: 0; bottom: calc(14px + env(safe-area-inset-bottom));
+    margin-inline: auto; width: max-content; max-width: calc(100% - 32px);
+    z-index: 30; border: 0; border-radius: 999px;
+    background: var(--teal-strong); color: var(--on-teal);
+    font-family: var(--naskh); font-size: 14px; font-weight: 600;
+    padding: 12px 20px; cursor: pointer;
+    box-shadow: 0 10px 24px -10px rgba(0, 0, 0, 0.55);
+}
+.update-pill[hidden] { display: none; }
+.wird-retry { margin-top: 10px; }
+
 /* ---------- reading progress ---------- */
 .readprog {
     position: fixed; inset-inline: 0; top: 0; height: 2px; z-index: 20;
