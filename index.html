@@ -26,6 +26,7 @@
 </head>
 <body>
 <main class="app">
+    <h1 class="sr-only">أذكار — حصن المسلم</h1>
     <div class="readprog" id="readprog" aria-hidden="true"></div>
     <section class="prayers" id="prayers" aria-label="مواقيت الصلاة" hidden>
         <div class="prayer-head">
@@ -52,7 +53,7 @@
     </div>
 
     <div class="read" id="read">
-        <h2 class="name" id="name"></h2>
+        <h2 class="name" id="name" aria-live="polite" aria-atomic="true"></h2>
         <p class="text" id="text"></p>
         <p class="note" id="note" hidden></p>
         <p class="src" id="src" hidden></p>
