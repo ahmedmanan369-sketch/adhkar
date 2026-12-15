@@ -268,6 +268,8 @@
         wirdSub: id('wirdSub'),
         wirdBody: id('wirdBody'),
         wirdMsg: id('wirdMsg'),
+        wirdRetry: id('wirdRetry'),
+        updatePill: id('updatePill'),
         wirdbar: id('wirdbar'),
         wirdPrev: id('wirdPrev'),
         wirdNext: id('wirdNext'),
@@ -665,7 +667,11 @@
     var wirdWarmed = false;
     function warmWird() {
         if (wirdWarmed) return;
-        if (navigator.connection && navigator.connection.saveData) return;
+        var conn = navigator.connection;
+        // 1.4 MB of Quran text is not worth pulling on a metered or slow link
+        if (conn && (conn.saveData ||
+            /(^|-)(slow-)?2g$/.test(conn.effectiveType || '') ||
+            (typeof conn.downlink === 'number' && conn.downlink > 0 && conn.downlink < 0.5))) return;
         wirdWarmed = true;
         var index = 1;
         function next() {
@@ -716,15 +722,19 @@
             el.wirdBody.textContent = '';
             el.wirdMsg.hidden = false;
             el.wirdMsg.textContent = 'بجيب نص الورد...';
+            if (el.wirdRetry) el.wirdRetry.hidden = true;
             loadChunk(chunkFor(rub)).then(function () {
                 if (state.set === WIRD) renderWird();
             }).catch(function () {
+                if (state.set !== WIRD) return;
                 el.wirdMsg.textContent = 'مش قادر أجيب نص الورد. افتح النت مرة واحدة وهو هيتحفظ ويشتغل بعد كده أوفلاين.';
+                if (el.wirdRetry) el.wirdRetry.hidden = false;
             });
             return;
         }
 
         el.wirdMsg.hidden = true;
+        if (el.wirdRetry) el.wirdRetry.hidden = true;
         var quarter = chunk.q[rub - chunk.from];
         if (!quarter) {
             el.wirdBody.textContent = '';
@@ -920,21 +930,74 @@
 
     render();
     tick();
-    window.setInterval(tick, 1000);
+    var tickTimer = window.setInterval(tick, 1000);
+
+    // a phone in the background does not need a countdown ticking every second
+    document.addEventListener('visibilitychange', function () {
+        if (document.hidden) {
+            if (tickTimer) { window.clearInterval(tickTimer); tickTimer = null; }
+            return;
+        }
+        if (!tickTimer) {
+            tick();
+            tickTimer = window.setInterval(tick, 1000);
+        }
+    });
 
     // pull the wird text in the background once the app is up, so it is there offline
     window.setTimeout(warmWird, 2000);
 
     if ('serviceWorker' in navigator) {
-        var hadController = !!navigator.serviceWorker.controller;
-        var reloading = false;
+        var updating = false;
         navigator.serviceWorker.addEventListener('controllerchange', function () {
-            if (!hadController || reloading) return;
-            reloading = true;
+            if (!updating) return;
+            updating = false;
             window.location.reload();
         });
+
+        function placePill() {
+            if (!el.updatePill) return;
+            var bars = [el.tapbar, el.nav, el.wirdbar];
+            var lift = 0;
+            bars.forEach(function (bar) {
+                if (!bar || bar.hidden) return;
+                var box = bar.getBoundingClientRect();
+                if (box.height > 0) lift = Math.max(lift, window.innerHeight - box.top);
+            });
+            el.updatePill.style.bottom = 'calc(' + Math.round(lift + 10) + 'px + env(safe-area-inset-bottom))';
+        }
+
+        function offerUpdate(worker) {
+            if (!worker || !navigator.serviceWorker.controller || !el.updatePill) return;
+            el.updatePill.hidden = false;
+            placePill();
+            window.addEventListener('resize', placePill);
+            el.updatePill.addEventListener('click', function () {
+                updating = true;
+                el.updatePill.hidden = true;
+                worker.postMessage('skip-waiting');
+            });
+        }
+
         window.addEventListener('load', function () {
-            navigator.serviceWorker.register('./sw.js').catch(function () { /* offline support is a bonus */ });
+            navigator.serviceWorker.register('./sw.js').then(function (reg) {
+                offerUpdate(reg.waiting);
+                reg.addEventListener('updatefound', function () {
+                    var fresh = reg.installing;
+                    if (!fresh) return;
+                    fresh.addEventListener('statechange', function () {
+                        if (fresh.state === 'installed') offerUpdate(fresh);
+                    });
+                });
+            }).catch(function () { /* offline support is a bonus */ });
+        });
+    }
+
+    if (el.wirdRetry) {
+        el.wirdRetry.addEventListener('click', function () {
+            el.wirdRetry.hidden = true;
+            el.wirdMsg.textContent = 'بجيب نص الورد...';
+            renderWird();
         });
     }
 })();
