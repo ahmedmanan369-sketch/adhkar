@@ -28,6 +28,13 @@
 <main class="app">
     <h1 class="sr-only">أذكار — حصن المسلم</h1>
     <div class="readprog" id="readprog" aria-hidden="true"></div>
+    <div class="remind-banner" id="remindBanner" hidden>
+        <button type="button" class="remind-main" id="remindOpen">
+            <span class="remind-text" id="remindText"></span>
+            <span class="remind-go">افتح الورد</span>
+        </button>
+        <button type="button" class="remind-x" id="remindSkip" aria-label="إخفاء التذكير النهاردة">✕</button>
+    </div>
     <section class="prayers" id="prayers" aria-label="مواقيت الصلاة" hidden>
         <div class="prayer-head">
             <p class="prayer-next"><span id="nextName"></span> <bdi id="nextTime"></bdi><span id="nextTomorrow" class="prayer-tomorrow" hidden>بكرة</span></p>
@@ -61,6 +68,24 @@
     </div>
 
     <section class="wird" id="wird" hidden aria-label="الورد">
+        <div class="khatma">
+            <div class="khatma-top">
+                <p class="khatma-label">ختمتك</p>
+                <span class="khatma-count" id="khatmaCount"></span>
+                <p class="khatma-pct" id="khatmaPct">٠٪</p>
+            </div>
+            <div class="bar khatma-bar" id="khatmaBar" role="progressbar" aria-valuemin="0" aria-valuemax="240" aria-valuenow="0" aria-label="تقدم الختمة">
+                <span id="khatmaFill"></span>
+            </div>
+            <p class="khatma-pos" id="khatmaPos"></p>
+            <p class="khatma-stats" id="khatmaStats"></p>
+            <p class="khatma-eta" id="khatmaEta"></p>
+            <button type="button" class="navbtn khatma-restart" id="wirdRestart" hidden>ابدأ ختمة جديدة</button>
+        </div>
+        <div class="wird-tools">
+            <button type="button" class="tool" id="openIndex">فهرس الورد</button>
+            <button type="button" class="tool" id="openSettings">الإعدادات</button>
+        </div>
         <div class="wird-head">
             <p class="wird-title" id="wirdTitle"></p>
             <p class="wird-sub" id="wirdSub"></p>
@@ -72,11 +97,15 @@
 
     <div class="wirdbar" id="wirdbar" hidden>
         <div class="wirdrow">
-            <button type="button" class="navbtn" id="wirdPrev">الورد السابق</button>
-            <button type="button" class="navbtn" id="wirdNext">الورد التالي</button>
+            <button type="button" class="navbtn" id="wirdPrev">الربع السابق</button>
+            <button type="button" class="navbtn" id="wirdNext">الربع التالي</button>
         </div>
-        <button type="button" class="wird-done" id="wirdDone">خلصت ورد النهاردة</button>
-        <button type="button" class="wird-today" id="wirdToday" hidden>ارجع لورد النهاردة</button>
+        <button type="button" class="wird-done" id="wirdDone">خلصت الربع ده</button>
+        <div class="wirdmini">
+            <button type="button" class="minibtn" id="wirdCopy">نسخ</button>
+            <button type="button" class="minibtn" id="wirdShare">مشاركة</button>
+            <button type="button" class="minibtn" id="wirdUndo" hidden>تراجع</button>
+        </div>
     </div>
 
     <section class="surahs" id="surahs" hidden aria-label="السورتان">
@@ -116,6 +145,17 @@
             <button type="button" class="navbtn" id="goWird" hidden>الورد بتاع النهاردة</button>
         </div>
     </div>
+
+    <div class="sheet" id="sheet" hidden>
+        <div class="sheet-card" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
+            <div class="sheet-head">
+                <h2 class="sheet-title" id="sheetTitle"></h2>
+                <button type="button" class="sheet-close" id="sheetClose" aria-label="إغلاق">✕</button>
+            </div>
+            <div class="sheet-body" id="sheetBody"></div>
+        </div>
+    </div>
+    <p class="toast" id="toast" role="status" aria-live="polite" hidden></p>
 
     <details class="sources">
         <summary>المصادر والمراجع</summary>
