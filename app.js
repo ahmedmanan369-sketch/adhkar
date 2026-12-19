@@ -221,10 +221,28 @@
             button.className = 'tab';
             button.dataset.set = name;
             button.setAttribute('aria-pressed', 'false');
-            button.textContent = TAB_LABEL[name] || name;
+            var label = document.createElement('span');
+            label.className = 'tab-label';
+            label.textContent = TAB_LABEL[name] || name;
+            var tick = document.createElement('span');
+            tick.className = 'tab-tick';
+            tick.setAttribute('aria-hidden', 'true');
+            tick.textContent = '✓';
+            button.appendChild(label);
+            button.appendChild(tick);
             box.appendChild(button);
         });
     })();
+
+    /* a set counts as done today when every dhikr in it reached its number */
+    function setComplete(name) {
+        if (name === WIRD) return false;
+        var list = ADHKAR[name] || [];
+        var counts = state.c[name] || [];
+        if (!list.length) return false;
+        for (var i = 0; i < list.length; i++) if ((counts[i] || 0) < list[i].n) return false;
+        return true;
+    }
 
     var el = {
         prayers: id('prayers'),
@@ -236,6 +254,8 @@
         top: id('top'),
         tabs: Array.prototype.slice.call(document.querySelectorAll('.tab')),
         progress: id('progress'),
+        progressBox: id('openList'),
+        openSettingsTop: id('openSettingsTop'),
         bar: id('bar'),
         barfill: id('barfill'),
         storage: id('storage'),
@@ -300,7 +320,9 @@
         surahBody: id('surahBody'),
         surahbar: id('surahbar'),
         surahBack: id('surahBack'),
-        openSurahs: id('openSurahs')
+        openSurahs: id('openSurahs'),
+        sources: document.querySelector('.sources'),
+        closing: document.querySelector('.closing')
     };
 
     /* ---------------- adhkar ---------------- */
@@ -332,11 +354,12 @@
     function render() {
         el.tabs.forEach(function (tab) {
             var on = tab.dataset.set === state.set;
+            var done = setComplete(tab.dataset.set);
             tab.classList.toggle('is-on', on);
+            tab.classList.toggle('is-done', done);
             tab.setAttribute('aria-pressed', on ? 'true' : 'false');
-            if (on && tab.scrollIntoView) {
-                try { tab.scrollIntoView({ block: 'nearest', inline: 'center' }); } catch (e) {}
-            }
+            tab.setAttribute('aria-label', (TAB_LABEL[tab.dataset.set] || tab.dataset.set) +
+                (done ? ' — خلصتها النهاردة' : ''));
         });
 
         if (state.set === WIRD) {
@@ -350,7 +373,7 @@
         el.wirdbar.hidden = true;
         el.surahs.hidden = true;
         el.surahbar.hidden = true;
-        el.progress.hidden = false;
+        el.progressBox.hidden = false;
         el.bar.hidden = false;
 
         var list = ADHKAR[state.set];
@@ -376,6 +399,8 @@
             el.tapbar.hidden = true;
             el.nav.hidden = true;
             el.done.hidden = false;
+            if (el.sources) el.sources.hidden = true;
+            if (el.closing) el.closing.hidden = true;
             el.doneSub.textContent = 'كل أذكار ' + state.set + ' خلصت، ' + num(list.length) + ' ذكر.';
             if (el.goWird) el.goWird.hidden = readToday();
             updateReadProgress();
@@ -390,6 +415,8 @@
         el.read.hidden = false;
         el.tapbar.hidden = false;
         el.nav.hidden = false;
+        if (el.sources) el.sources.hidden = false;
+        if (el.closing) el.closing.hidden = false;
 
         el.name.textContent = item.t;
         renderBody(item.x);
@@ -708,6 +735,7 @@
         'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
     var wirdChunks = {};
     var wirdPending = {};
+    var FS_STEPS = ['sm', 'md', 'lg', 'xl'];
 
     function arabicNumber(n) {
         return String(n).replace(/\d/g, function (d) { return '٠١٢٣٤٥٦٧٨٩'[Number(d)]; });
@@ -759,7 +787,7 @@
             khatmas: 0,      // how many khatmas he has finished
             startedOn: '',   // first day he marked anything
             scroll: {},      // rub -> where he stopped inside it
-            prefs: { digits: 'ar', haptics: true },
+            prefs: { digits: 'ar', haptics: true, fs: 'md' },
             remind: { on: false, h: 20, m: 0, skipped: '', told: '' }
         };
     }
@@ -793,6 +821,7 @@
         if (raw.prefs) {
             if (raw.prefs.digits === 'lat' || raw.prefs.digits === 'ar') next.prefs.digits = raw.prefs.digits;
             next.prefs.haptics = raw.prefs.haptics !== false;
+            if (FS_STEPS.indexOf(raw.prefs.fs) >= 0) next.prefs.fs = raw.prefs.fs;
         }
         if (raw.remind) {
             next.remind.on = raw.remind.on === true;
@@ -825,6 +854,13 @@
     }
 
     var wird = readWird();
+
+    /* the reading size lives in CSS; this only picks the step */
+    function applyFontSize() {
+        document.documentElement.setAttribute('data-fs', wird.prefs.fs || 'md');
+    }
+
+    applyFontSize();
 
     function saveWird() {
         try {
@@ -1051,8 +1087,10 @@
         el.surahbar.hidden = true;
         el.wird.hidden = false;
         el.wirdbar.hidden = false;
-        el.progress.hidden = true;
+        el.progressBox.hidden = true;
         el.bar.hidden = true;
+        if (el.sources) el.sources.hidden = true;
+        if (el.closing) el.closing.hidden = true;
 
         paintCard();
         paintRub();
@@ -1299,6 +1337,9 @@
         el.sheetBody.textContent = '';
         if (sheetKind === 'index') paintIndexSheet();
         else if (sheetKind === 'settings') paintSettingsSheet();
+        else if (sheetKind === 'list') paintListSheet();
+        else if (sheetKind === 'export') paintExportSheet();
+        else if (sheetKind === 'import') paintImportSheet();
     }
 
     function paintIndexSheet() {
@@ -1364,6 +1405,140 @@
                 frag.appendChild(row);
             });
         });
+        list.textContent = '';
+        list.appendChild(frag);
+    }
+
+    /* ---------------- the adhkar index ---------------- */
+
+    var listQuery = '';
+
+    function adhkarRow(setName, index, item, showSet) {
+        var row = document.createElement('button');
+        row.type = 'button';
+        var done = (state.c[setName] && (state.c[setName][index] || 0) >= item.n);
+        var current = setName === state.set && index === state.idx[setName];
+        row.className = 'idx-row' + (current ? ' is-cur' : '') + (done ? ' is-done' : '');
+        var number = document.createElement('span');
+        number.className = 'idx-num';
+        number.textContent = num(index + 1);
+        var text = document.createElement('span');
+        text.className = 'idx-txt';
+        text.textContent = item.t;
+        var mark = document.createElement('span');
+        mark.className = 'idx-done';
+        mark.textContent = done ? '✓' : (item.n > 1 ? '×' + num(item.n) : '');
+        row.appendChild(number);
+        row.appendChild(text);
+        row.appendChild(mark);
+        row.setAttribute('aria-label', item.t + (done ? ' — خلصته' : '') +
+            (showSet ? ' — ' + (TAB_LABEL[setName] || setName) : ''));
+        row.addEventListener('click', function () {
+            closeSheet();
+            if (state.set !== setName) chooseSet(setName);
+            goTo(index);
+        });
+        return row;
+    }
+
+    function restartRow() {
+        var row = document.createElement('button');
+        row.type = 'button';
+        row.className = 'navbtn set-restart';
+        var label = TAB_LABEL[state.set] || state.set;
+        row.textContent = 'ابدأ أذكار ' + label + ' من الأول';
+        var armed = false;
+        var timer = 0;
+        function disarm() {
+            armed = false;
+            row.classList.remove('is-armed');
+            row.textContent = 'ابدأ أذكار ' + label + ' من الأول';
+        }
+        row.addEventListener('click', function () {
+            if (!armed) {
+                armed = true;
+                row.classList.add('is-armed');
+                row.textContent = 'متأكد؟ اضغط تاني';
+                timer = window.setTimeout(disarm, 4000);
+                return;
+            }
+            window.clearTimeout(timer);
+            closeSheet();
+            restart();
+            toast('بدأنا ' + label + ' من الأول');
+        });
+        return row;
+    }
+
+    function paintListSheet() {
+        el.sheetTitle.textContent = 'فهرس الأذكار';
+
+        var search = document.createElement('input');
+        search.type = 'search';
+        search.className = 'sheet-search';
+        search.placeholder = 'دوّر على ذكر بالاسم';
+        search.setAttribute('aria-label', 'دوّر على ذكر بالاسم في كل الأقسام');
+        search.value = listQuery;
+        search.addEventListener('input', function () {
+            listQuery = search.value;
+            paintListRows();
+        });
+        el.sheetBody.appendChild(search);
+
+        var hint = document.createElement('p');
+        hint.className = 'sheet-hint';
+        hint.textContent = 'دوس على أي ذكر تروح له على طول';
+        el.sheetBody.appendChild(hint);
+
+        var list = document.createElement('div');
+        list.className = 'idx-list';
+        list.id = 'adhkarList';
+        el.sheetBody.appendChild(list);
+        paintListRows();
+    }
+
+    function paintListRows() {
+        var list = document.getElementById('adhkarList');
+        if (!list) return;
+        var text = stripMarks(listQuery);
+        var frag = document.createDocumentFragment();
+
+        if (!text) {
+            var head = document.createElement('p');
+            head.className = 'idx-head';
+            head.textContent = 'أذكار ' + (TAB_LABEL[state.set] || state.set);
+            frag.appendChild(head);
+            ADHKAR[state.set].forEach(function (item, index) {
+                frag.appendChild(adhkarRow(state.set, index, item, false));
+            });
+            var started = state.idx[state.set] > 0 ||
+                (state.c[state.set] || []).some(function (value) { return value > 0; });
+            if (started) frag.appendChild(restartRow());
+        } else {
+            var found = 0;
+            SETS.forEach(function (setName) {
+                var matches = [];
+                ADHKAR[setName].forEach(function (item, index) {
+                    if (stripMarks(item.t).indexOf(text) >= 0) matches.push(index);
+                });
+                if (!matches.length) return;
+                found += matches.length;
+                var group = document.createElement('p');
+                group.className = 'idx-head';
+                group.textContent = TAB_LABEL[setName] || setName;
+                frag.appendChild(group);
+                matches.forEach(function (index) {
+                    frag.appendChild(adhkarRow(setName, index, ADHKAR[setName][index], true));
+                });
+            });
+            if (!found) {
+                var none = document.createElement('p');
+                none.className = 'set-note';
+                none.textContent = 'مفيش ذكر بالاسم ده في الأقسام كلها.';
+                frag.appendChild(none);
+            }
+        }
+
         list.textContent = '';
         list.appendChild(frag);
     }
@@ -1597,7 +1772,12 @@
     }
 
     function paintSettingsSheet() {
-        el.sheetTitle.textContent = 'إعدادات الورد';
+        el.sheetTitle.textContent = 'الإعدادات';
+
+        var reminderLabel = document.createElement('p');
+        reminderLabel.className = 'set-label';
+        reminderLabel.textContent = 'تذكير الورد';
+        el.sheetBody.appendChild(reminderLabel);
 
         var reminderRow = document.createElement('div');
         reminderRow.className = 'set-row';
@@ -1646,6 +1826,31 @@
         });
         el.sheetBody.appendChild(seg);
 
+        var fsLabel = document.createElement('p');
+        fsLabel.className = 'set-label';
+        fsLabel.textContent = 'حجم الخط في الأذكار والورد';
+        el.sheetBody.appendChild(fsLabel);
+
+        var sizes = document.createElement('div');
+        sizes.className = 'seg seg-size';
+        [['sm', 'أب', 'صغير'], ['md', 'أب', 'عادي'], ['lg', 'أب', 'كبير'], ['xl', 'أب', 'أكبر']].forEach(function (pair) {
+            var button = document.createElement('button');
+            button.type = 'button';
+            button.className = 'seg-btn fs-' + pair[0] + (wird.prefs.fs === pair[0] ? ' is-on' : '');
+            button.textContent = pair[1];
+            button.setAttribute('aria-label', 'حجم ' + pair[2]);
+            button.setAttribute('aria-pressed', wird.prefs.fs === pair[0] ? 'true' : 'false');
+            button.addEventListener('click', function () {
+                wird.prefs.fs = pair[0];
+                applyFontSize();
+                saveWird();
+                paintSheet();
+                toast('حجم الخط بقى ' + pair[2]);
+            });
+            sizes.appendChild(button);
+        });
+        el.sheetBody.appendChild(sizes);
+
         el.sheetBody.appendChild(switchRow('اهتزاز خفيف مع العد', wird.prefs.haptics, function (on) {
             wird.prefs.haptics = on;
             saveWird();
@@ -1673,6 +1878,223 @@
             count.textContent = 'ختمت ' + num(wird.khatmas) + ' ختمة قبل كده.';
             el.sheetBody.appendChild(count);
         }
+
+        var backupLabel = document.createElement('p');
+        backupLabel.className = 'set-label';
+        backupLabel.textContent = 'نسخة احتياطية من بياناتك';
+        el.sheetBody.appendChild(backupLabel);
+
+        var backupNote = document.createElement('p');
+        backupNote.className = 'set-note';
+        backupNote.textContent = 'عدّاداتك، ومكانك في كل قسم، وسلسلة الورد، ومكان الختمة، والإعدادات — كلها متخزنة على الجهاز ده لوحده. احفظ نسخة قبل ما تحدّث التطبيق أو تغيّر الموبايل.';
+        el.sheetBody.appendChild(backupNote);
+
+        var backupRow = document.createElement('div');
+        backupRow.className = 'wird-tools';
+        [['احفظ نسخة', 'export'], ['استرجع نسخة', 'import']].forEach(function (pair) {
+            var button = document.createElement('button');
+            button.type = 'button';
+            button.className = 'tool';
+            button.textContent = pair[0];
+            button.addEventListener('click', function () { openSheet(pair[1]); });
+            backupRow.appendChild(button);
+        });
+        el.sheetBody.appendChild(backupRow);
+    }
+
+    /* ---------------- backup: save and restore ---------------- */
+
+    function backupPayload() {
+        var data = {};
+        try {
+            var stateRaw = window.localStorage.getItem(KEY);
+            if (stateRaw) data[KEY] = JSON.parse(stateRaw);
+            var wirdRaw = window.localStorage.getItem(WIRD_KEY);
+            if (wirdRaw) data[WIRD_KEY] = JSON.parse(wirdRaw);
+            var themeRaw = window.localStorage.getItem(THEME_KEY);
+            if (themeRaw) data[THEME_KEY] = themeRaw;
+        } catch (e) { storageOk = false; }
+        return { app: 'adhkar', v: 1, savedAt: new Date().toISOString(), data: data };
+    }
+
+    function backupText() {
+        return JSON.stringify(backupPayload(), null, 2);
+    }
+
+    function backupName() {
+        return 'adhkar-backup-' + dayOf(Date.now()) + '.json';
+    }
+
+    function saveBackupFile() {
+        var text = backupText();
+        try {
+            var blob = new Blob([text], { type: 'application/json' });
+            var url = URL.createObjectURL(blob);
+            var link = document.createElement('a');
+            link.href = url;
+            link.download = backupName();
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            window.setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+            toast('جهزت الملف: ' + backupName());
+        } catch (e) {
+            toast('مش قادر أحفظ ملف هنا، استخدم «نسخ النص»');
+        }
+    }
+
+    function readBackup(raw) {
+        var json = JSON.parse(raw);
+        var data = json && json.data && typeof json.data === 'object' ? json.data : json;
+        if (!data || typeof data !== 'object') throw new Error('bad');
+        var out = {};
+        var dayState = data[KEY];
+        if (dayState && typeof dayState === 'object' && (dayState.c || dayState.idx)) out[KEY] = dayState;
+        var wirdState = data[WIRD_KEY];
+        if (wirdState && typeof wirdState === 'object' && (wirdState.done || wirdState.pos)) out[WIRD_KEY] = wirdState;
+        var theme = data[THEME_KEY];
+        if (theme === 'auto' || theme === 'dark' || theme === 'light') out[THEME_KEY] = theme;
+        if (!Object.keys(out).length) throw new Error('empty');
+        return out;
+    }
+
+    function applyBackup(raw) {
+        var out = readBackup(raw);
+        Object.keys(out).forEach(function (key) {
+            var value = out[key];
+            window.localStorage.setItem(key, typeof value === 'string' ? value : JSON.stringify(value));
+        });
+    }
+
+    function paintExportSheet() {
+        el.sheetTitle.textContent = 'حفظ نسخة';
+
+        var note = document.createElement('p');
+        note.className = 'set-note';
+        note.textContent = 'الملف فيه كل اللي محفوظ في التطبيق. خليه في مكان آمن على جهازك، أو في أي حاجة بتزامن ملفاتك.';
+        el.sheetBody.appendChild(note);
+
+        var actions = document.createElement('div');
+        actions.className = 'wird-tools';
+        var save = document.createElement('button');
+        save.type = 'button';
+        save.className = 'tool';
+        save.textContent = 'حفظ ملف';
+        save.addEventListener('click', saveBackupFile);
+        var copy = document.createElement('button');
+        copy.type = 'button';
+        copy.className = 'tool';
+        copy.textContent = 'نسخ النص';
+        copy.addEventListener('click', function () {
+            copyText(backupText()).then(function () {
+                toast('اتنسخ نص النسخة');
+            }).catch(function () {
+                toast('مش قادر أنسخ، حدد النص بإيدك');
+            });
+        });
+        actions.appendChild(save);
+        actions.appendChild(copy);
+        el.sheetBody.appendChild(actions);
+
+        var box = document.createElement('textarea');
+        box.className = 'backup-box';
+        box.readOnly = true;
+        box.setAttribute('aria-label', 'نص النسخة');
+        box.value = backupText();
+        el.sheetBody.appendChild(box);
+
+        var hint = document.createElement('p');
+        hint.className = 'set-note';
+        hint.textContent = 'لو الزرار مش بيحفظ ملف على جهازك، اضغط «نسخ النص» والصقه في ملاحظة أو في رسالة لنفسك.';
+        el.sheetBody.appendChild(hint);
+    }
+
+    function paintImportSheet() {
+        el.sheetTitle.textContent = 'استرجاع نسخة';
+
+        var note = document.createElement('p');
+        note.className = 'set-note';
+        note.textContent = 'اختار ملف النسخة، أو الصق نصها تحت. اللي محفوظ دلوقتي هيتبدل باللي في النسخة.';
+        el.sheetBody.appendChild(note);
+
+        var pick = document.createElement('input');
+        pick.type = 'file';
+        pick.className = 'backup-file';
+        pick.accept = '.json,application/json';
+        pick.setAttribute('aria-label', 'اختار ملف النسخة');
+        pick.tabIndex = -1;
+
+        var pickRow = document.createElement('div');
+        pickRow.className = 'wird-tools';
+        var pickButton = document.createElement('button');
+        pickButton.type = 'button';
+        pickButton.className = 'tool';
+        pickButton.textContent = 'اختار ملف النسخة';
+        pickButton.addEventListener('click', function () { pick.click(); });
+        pickRow.appendChild(pickButton);
+        pickRow.appendChild(pick);
+
+        var box = document.createElement('textarea');
+        box.className = 'backup-box';
+        box.placeholder = 'أو الصق نص النسخة هنا';
+        box.setAttribute('aria-label', 'نص النسخة');
+
+        var message = document.createElement('p');
+        message.className = 'set-note';
+        message.setAttribute('role', 'status');
+
+        pick.addEventListener('change', function () {
+            var file = pick.files && pick.files[0];
+            if (!file) return;
+            var reader = new FileReader();
+            reader.onload = function () {
+                box.value = String(reader.result || '');
+                message.textContent = 'اتقري الملف: ' + file.name;
+            };
+            reader.onerror = function () { message.textContent = 'مش قادر أقرا الملف ده.'; };
+            reader.readAsText(file);
+        });
+
+        var go = document.createElement('button');
+        go.type = 'button';
+        go.className = 'navbtn set-restart';
+        go.textContent = 'استرجع البيانات';
+        var armed = false;
+        var timer = 0;
+        go.addEventListener('click', function () {
+            if (!box.value.trim()) {
+                message.textContent = 'مفيش نص في الخانة. اختار ملف أو الصق النص.';
+                return;
+            }
+            if (!armed) {
+                armed = true;
+                go.classList.add('is-armed');
+                go.textContent = 'متأكد؟ ده هيبدل بياناتك الحالية';
+                timer = window.setTimeout(function () {
+                    armed = false;
+                    go.classList.remove('is-armed');
+                    go.textContent = 'استرجع البيانات';
+                }, 5000);
+                return;
+            }
+            window.clearTimeout(timer);
+            try {
+                applyBackup(box.value);
+            } catch (e) {
+                armed = false;
+                go.classList.remove('is-armed');
+                go.textContent = 'استرجع البيانات';
+                message.textContent = 'النص ده مش نسخة صالحة من التطبيق.';
+                return;
+            }
+            message.textContent = 'تم الاسترجاع. بنعيد تحميل التطبيق...';
+            window.setTimeout(function () { window.location.reload(); }, 700);
+        });
+
+        el.sheetBody.appendChild(pickRow);
+        el.sheetBody.appendChild(box);
+        el.sheetBody.appendChild(message);
+        el.sheetBody.appendChild(go);
     }
 
     function openSurahs() {
@@ -1736,6 +2158,8 @@
     el.wirdShare.addEventListener('click', shareRub);
     el.openIndex.addEventListener('click', function () { openSheet('index'); });
     el.openSettings.addEventListener('click', function () { openSheet('settings'); });
+    el.progressBox.addEventListener('click', function () { openSheet('list'); });
+    el.openSettingsTop.addEventListener('click', function () { openSheet('settings'); });
     el.sheetClose.addEventListener('click', closeSheet);
     el.wirdRestart.addEventListener('click', restartKhatma);
 
