@@ -49,6 +49,10 @@
         </button>
         <button type="button" class="remind-x" id="remindSkip" aria-label="إخفاء التذكير النهاردة">✕</button>
     </div>
+    <div class="readbar" id="readBar" hidden>
+        <span class="readbar-label">وضع القراءة</span>
+        <button type="button" class="readbar-exit" id="readExit">خروج</button>
+    </div>
     <section class="prayers" id="prayers" aria-label="مواقيت الصلاة" hidden>
         <div class="prayer-head">
             <p class="prayer-next"><span id="nextName"></span> <bdi id="nextTime"></bdi><span id="nextTomorrow" class="prayer-tomorrow" hidden>بكرة</span></p>
@@ -73,6 +77,7 @@
         <div class="bar" id="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="التقدم في الأذكار">
             <span id="barfill"></span>
         </div>
+        <p class="today" id="today" hidden></p>
         <p class="storage" id="storage" hidden></p>
     </div>
 

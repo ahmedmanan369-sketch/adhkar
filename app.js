@@ -275,6 +275,9 @@
         progressBox: id('openList'),
         openSettingsTop: id('openSettingsTop'),
         bar: id('bar'),
+        today: id('today'),
+        readBar: id('readBar'),
+        readExit: id('readExit'),
         barfill: id('barfill'),
         storage: id('storage'),
         read: id('read'),
@@ -396,6 +399,8 @@
         el.surahbar.hidden = true;
         el.progressBox.hidden = false;
         el.bar.hidden = false;
+        el.today.textContent = todayLine();
+        el.today.hidden = false;
 
         var list = ADHKAR[state.set];
         var at = state.idx[state.set];
@@ -480,6 +485,20 @@
         el.prev.disabled = at === 0;
         el.next.disabled = false;
         updateReadProgress();
+    }
+
+    /* one line on the adhkar side: what is done today, next to the wird's card */
+    function todayLine() {
+        var finished = 0;
+        SETS.forEach(function (name) { if (setComplete(name)) finished++; });
+        var today = dayOf(Date.now());
+        var rubs = 0;
+        Object.keys(wird.done).forEach(function (rub) {
+            if (wird.done[rub] === today) rubs++;
+        });
+        var bits = [num(finished) + ' من ' + num(SETS.length) + ' أقسام'];
+        if (rubs) bits.push(num(rubs) + (rubs === 1 ? ' ربع' : ' أرباع') + ' من الورد');
+        return 'النهاردة: ' + bits.join(' · ');
     }
 
     function scrollToTop() {
@@ -843,7 +862,7 @@
             khatmas: 0,      // how many khatmas he has finished
             startedOn: '',   // first day he marked anything
             scroll: {},      // rub -> where he stopped inside it
-            prefs: { digits: 'ar', haptics: true, fs: 'md' },
+            prefs: { digits: 'ar', haptics: true, fs: 'md', lastBackup: '' },
             remind: { on: false, h: 20, m: 0, skipped: '', told: '' }
         };
     }
@@ -878,6 +897,7 @@
             if (raw.prefs.digits === 'lat' || raw.prefs.digits === 'ar') next.prefs.digits = raw.prefs.digits;
             next.prefs.haptics = raw.prefs.haptics !== false;
             if (FS_STEPS.indexOf(raw.prefs.fs) >= 0) next.prefs.fs = raw.prefs.fs;
+            if (isDay(raw.prefs.lastBackup)) next.prefs.lastBackup = raw.prefs.lastBackup;
         }
         if (raw.remind) {
             next.remind.on = raw.remind.on === true;
@@ -1169,6 +1189,7 @@
         el.wirdbar.hidden = false;
         el.progressBox.hidden = true;
         el.bar.hidden = true;
+        el.today.hidden = true;
         if (el.sources) el.sources.hidden = true;
         if (el.closing) el.closing.hidden = true;
 
@@ -1972,6 +1993,19 @@
         backupNote.textContent = 'عدّاداتك، ومكانك في كل قسم، وسلسلة الورد، ومكان الختمة، والإعدادات — كلها متخزنة على الجهاز ده لوحده. احفظ نسخة قبل ما تحدّث التطبيق أو تغيّر الموبايل.';
         el.sheetBody.appendChild(backupNote);
 
+        if (hasProgress()) {
+            var last = wird.prefs.lastBackup;
+            var stale = !last || (dayNumber(dayOf(Date.now())) - dayNumber(last)) > 40;
+            if (stale) {
+                var nudge = document.createElement('p');
+                nudge.className = 'set-note set-nudge';
+                nudge.textContent = last
+                    ? 'آخر نسخة احتياطية كانت من ' + longDay(last) + '. خد نسخة جديدة.'
+                    : 'لسه ما حفظتش نسخة من بياناتك.';
+                el.sheetBody.appendChild(nudge);
+            }
+        }
+
         var backupRow = document.createElement('div');
         backupRow.className = 'wird-tools';
         [['احفظ نسخة', 'export'], ['استرجع نسخة', 'import']].forEach(function (pair) {
@@ -1986,6 +2020,15 @@
     }
 
     /* ---------------- backup: save and restore ---------------- */
+
+    function hasProgress() {
+        if (doneCount() > 0) return true;
+        for (var i = 0; i < SETS.length; i++) {
+            var counts = state.c[SETS[i]] || [];
+            for (var j = 0; j < counts.length; j++) if (counts[j] > 0) return true;
+        }
+        return false;
+    }
 
     function backupPayload() {
         /* Built from what the app is holding right now, not only from what has
@@ -2006,6 +2049,11 @@
         return 'adhkar-backup-' + dayOf(Date.now()) + '.json';
     }
 
+    function markBackedUp() {
+        wird.prefs.lastBackup = dayOf(Date.now());
+        saveWird();
+    }
+
     function saveBackupFile() {
         var text = backupText();
         try {
@@ -2018,6 +2066,7 @@
             link.click();
             document.body.removeChild(link);
             window.setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+            markBackedUp();
             toast('جهزت الملف: ' + backupName());
         } catch (e) {
             toast('مش قادر أحفظ ملف هنا، استخدم «نسخ النص»');
@@ -2230,6 +2279,24 @@
     }
 
     el.openSurahs.addEventListener('click', openSurahs);
+    /* ---------------- reading mode ---------------- */
+    function setReading(on) {
+        document.body.classList.toggle('reading', on);
+        if (el.readBar) el.readBar.hidden = !on;
+    }
+
+    function readingTap(event) {
+        var target = event.target;
+        if (target && target.closest && target.closest('button, a, input, select, textarea')) return;
+        var selection = window.getSelection ? window.getSelection() : null;
+        if (selection && String(selection).length) return;
+        setReading(!document.body.classList.contains('reading'));
+    }
+
+    el.read.addEventListener('click', readingTap);
+    el.wirdBody.addEventListener('click', readingTap);
+    if (el.readExit) el.readExit.addEventListener('click', function () { setReading(false); });
+
     el.surahBack.addEventListener('click', function () {
         el.surahs.hidden = true;
         el.surahbar.hidden = true;

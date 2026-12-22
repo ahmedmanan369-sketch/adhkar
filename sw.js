@@ -1,6 +1,6 @@
 /* Bump CACHE on every deploy: assets are cache-first, so a new name is what
    makes an installed copy pick up the new files. */
-var CACHE = 'adhkar-v23';
+var CACHE = 'adhkar-v24';
 var REMIND_CACHE = 'adhkar-remind';
 var REMIND_KEY = './__wird-reminder';
 var ASSETS = [

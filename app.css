@@ -195,6 +195,23 @@ html { overscroll-behavior-y: none; }
 .bar span { display: block; height: 100%; border-radius: 999px; background: var(--teal-strong); transition: width 0.2s ease; }
 .storage { margin: 0; font-size: 13px; line-height: 18px; color: var(--ink-2); }
 .storage[hidden] { display: none; }
+.today { margin: 0; font-size: 12.5px; line-height: 18px; color: var(--ink-2); }
+.today[hidden] { display: none; }
+.readbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px; }
+.readbar[hidden] { display: none; }
+.readbar-label { font-size: 12.5px; color: var(--ink-3); }
+.readbar-exit {
+    min-height: 44px; padding: 0 16px;
+    border: 1px solid var(--hairline); border-radius: 10px;
+    background: var(--white); color: var(--ink); font-size: 13px; cursor: pointer;
+}
+/* reading mode: the chrome above the text folds away to one thin bar */
+body.reading .prayers,
+body.reading .tabs,
+body.reading .topline,
+body.reading .khatma,
+body.reading .wird-tools,
+body.reading .wird-head { display: none; }
 
 /* ---------- dhikr text ---------- */
 .read { display: flex; flex: 1 1 auto; flex-direction: column; gap: 8px; }
