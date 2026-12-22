@@ -130,6 +130,7 @@
     /* ---------------- saved state ---------------- */
 
     var storageOk = true;
+    var badData = false;
 
     function blankCounts() {
         var counts = {};
@@ -168,13 +169,30 @@
     }
 
     function read() {
+        var raw = null;
+        var old = null;
         try {
-            var raw = window.localStorage.getItem(KEY);
-            if (raw) return normalize(JSON.parse(raw), sessionDay(Date.now()), false);
-            var old = window.localStorage.getItem(LEGACY_KEY);
-            if (old) return normalize(JSON.parse(old), sessionDay(Date.now()), true);
+            raw = window.localStorage.getItem(KEY);
+            old = window.localStorage.getItem(LEGACY_KEY);
         } catch (e) {
             storageOk = false;
+            return emptyState(sessionDay(Date.now()));
+        }
+        if (raw) {
+            try {
+                return normalize(JSON.parse(raw), sessionDay(Date.now()), false);
+            } catch (e) {
+                badData = true;
+                try { window.localStorage.removeItem(KEY); } catch (e2) { storageOk = false; }
+            }
+        }
+        if (old) {
+            try {
+                return normalize(JSON.parse(old), sessionDay(Date.now()), true);
+            } catch (e) {
+                badData = true;
+                try { window.localStorage.removeItem(LEGACY_KEY); } catch (e2) { storageOk = false; }
+            }
         }
         return emptyState(sessionDay(Date.now()));
     }
@@ -381,9 +399,10 @@
         var finished = at >= list.length;
 
         var doneCount = finished ? list.length : at;
+        var setName = TAB_LABEL[state.set] || state.set;
         paintBanner();
         el.progress.textContent = finished
-            ? 'خلصت أذكار ' + state.set
+            ? 'خلصت أذكار ' + setName
             : 'الذكر ' + num(at + 1) + ' من ' + num(list.length);
         var pct = Math.round((doneCount / list.length) * 100);
         el.barfill.style.width = pct + '%';
@@ -392,6 +411,11 @@
         if (!storageOk) {
             el.storage.hidden = false;
             el.storage.textContent = 'مش قادر أحفظ مكانك في المتصفح ده.';
+        } else if (badData) {
+            el.storage.hidden = false;
+            el.storage.textContent = 'البيانات المحفوظة كانت تالفة ومقدرناش نقراها، فبدأنا من جديد.';
+        } else {
+            el.storage.hidden = true;
         }
 
         if (finished) {
@@ -401,7 +425,7 @@
             el.done.hidden = false;
             if (el.sources) el.sources.hidden = true;
             if (el.closing) el.closing.hidden = true;
-            el.doneSub.textContent = 'كل أذكار ' + state.set + ' خلصت، ' + num(list.length) + ' ذكر.';
+            el.doneSub.textContent = 'كل أذكار ' + setName + ' خلصت، ' + num(list.length) + ' ذكر.';
             if (el.goWird) el.goWird.hidden = readToday();
             updateReadProgress();
             return;
@@ -599,10 +623,14 @@
         var root = document.documentElement;
         if (mode === 'dark' || mode === 'light') root.setAttribute('data-theme', mode);
         else root.removeAttribute('data-theme');
-        var meta = document.querySelector('meta[name="theme-color"]');
         var dark = mode === 'dark' || (mode === 'auto' && window.matchMedia &&
             window.matchMedia('(prefers-color-scheme: dark)').matches);
-        if (meta) meta.setAttribute('content', dark ? '#191513' : '#fdfcfb');
+        /* every theme-color tag, not only the first: the light one and the dark
+           one are media-scoped, and a manual pick has to win over both */
+        var metas = document.querySelectorAll('meta[name="theme-color"]');
+        for (var i = 0; i < metas.length; i++) {
+            metas[i].setAttribute('content', dark ? '#191513' : '#fdfcfb');
+        }
         if (el.themeIcon) el.themeIcon.setAttribute('d', THEME_ICON[mode]);
         if (el.theme) {
             el.theme.setAttribute('aria-label', THEME_LABEL[mode]);
@@ -770,8 +798,17 @@
         return num(Number(p[2])) + ' ' + MONTHS[Number(p[1]) - 1] + ' ' + num(Number(p[0]));
     }
 
+    /* The names in SURAH carry the case ending that belongs to «سورة»
+       ("سُورَةُ ٱلْفَاتِحَةِ"), so on its own the name would read "الفاتحةِ".
+       This only shapes the label; the Quran text itself is never touched. */
+    var NAME_MARKS = /[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/g;
+
+    function bareName(text) {
+        return String(text).replace(NAME_MARKS, '').replace(/ٱ/g, 'ا').replace(/\s+/g, ' ').trim();
+    }
+
     function surahBare(number) {
-        return String(SURAH[number - 1] || ('سورة ' + number)).replace(/^سُورَةُ\s*/, '');
+        return bareName(SURAH[number - 1] || ('سورة ' + number)).replace(/^سورة\s*/, '');
     }
 
     function juzOf(rub) { return Math.ceil(rub / 8); }
@@ -836,14 +873,23 @@
     }
 
     function readWird() {
+        var raw = null;
         try {
-            var raw = window.localStorage.getItem(WIRD_KEY);
-            if (raw) return cleanWird(JSON.parse(raw));
+            raw = window.localStorage.getItem(WIRD_KEY);
         } catch (e) { storageOk = false; }
+        if (raw) {
+            try {
+                return cleanWird(JSON.parse(raw));
+            } catch (e) {
+                badData = true;
+                try { window.localStorage.removeItem(WIRD_KEY); } catch (e2) { storageOk = false; }
+            }
+        }
         var next = blankWird();
         // carry over what the old single-day wird knew, once
         try {
-            var old = JSON.parse(window.localStorage.getItem(KEY) || 'null');
+            var old = JSON.parse(window.localStorage.getItem(KEY) ||
+                window.localStorage.getItem(LEGACY_KEY) || 'null');
             var view = Number(old && old.wirdView);
             if (old && view >= 1 && view <= WIRD_COUNT) {
                 next.pos = Math.floor(view);
@@ -1472,6 +1518,7 @@
 
     function paintListSheet() {
         el.sheetTitle.textContent = 'فهرس الأذكار';
+        if (!ADHKAR[state.set]) return;   // the wird is open: there is no dhikr list to index
 
         var search = document.createElement('input');
         search.type = 'search';
@@ -1499,7 +1546,7 @@
 
     function paintListRows() {
         var list = document.getElementById('adhkarList');
-        if (!list) return;
+        if (!list || !ADHKAR[state.set]) return;
         var text = stripMarks(listQuery);
         var frag = document.createDocumentFragment();
 
@@ -1818,6 +1865,8 @@
             button.addEventListener('click', function () {
                 wird.prefs.digits = pair[0];
                 saveWird();
+                painted.day = null;   // the prayer strip is drawn with the old digits
+                tick();
                 paintSheet();
                 render();
                 toast('الأرقام بقت ' + pair[1]);
@@ -1905,15 +1954,13 @@
     /* ---------------- backup: save and restore ---------------- */
 
     function backupPayload() {
+        /* Built from what the app is holding right now, not only from what has
+           reached localStorage yet: on a fresh install nothing is written until
+           the first tap, and the file still has to be a usable backup. */
         var data = {};
-        try {
-            var stateRaw = window.localStorage.getItem(KEY);
-            if (stateRaw) data[KEY] = JSON.parse(stateRaw);
-            var wirdRaw = window.localStorage.getItem(WIRD_KEY);
-            if (wirdRaw) data[WIRD_KEY] = JSON.parse(wirdRaw);
-            var themeRaw = window.localStorage.getItem(THEME_KEY);
-            if (themeRaw) data[THEME_KEY] = themeRaw;
-        } catch (e) { storageOk = false; }
+        data[KEY] = state;
+        data[WIRD_KEY] = wird;
+        data[THEME_KEY] = themeMode;
         return { app: 'adhkar', v: 1, savedAt: new Date().toISOString(), data: data };
     }
 
@@ -1960,9 +2007,16 @@
 
     function applyBackup(raw) {
         var out = readBackup(raw);
+        /* «اللي محفوظ دلوقتي هيتبدل باللي في النسخة»: anything the backup does
+           not carry is cleared too, so yesterday's state cannot survive it. */
+        [KEY, WIRD_KEY, THEME_KEY].forEach(function (key) {
+            try { window.localStorage.removeItem(key); } catch (e) { storageOk = false; }
+        });
         Object.keys(out).forEach(function (key) {
             var value = out[key];
-            window.localStorage.setItem(key, typeof value === 'string' ? value : JSON.stringify(value));
+            try {
+                window.localStorage.setItem(key, typeof value === 'string' ? value : JSON.stringify(value));
+            } catch (e) { storageOk = false; }
         });
     }
 
@@ -2084,7 +2138,9 @@
                 armed = false;
                 go.classList.remove('is-armed');
                 go.textContent = 'استرجع البيانات';
-                message.textContent = 'النص ده مش نسخة صالحة من التطبيق.';
+                message.textContent = (e && e.message === 'empty')
+                    ? 'النسخة دي مفيهاش أي بيانات محفوظة.'
+                    : 'النص ده مش نسخة صالحة من التطبيق.';
                 return;
             }
             message.textContent = 'تم الاسترجاع. بنعيد تحميل التطبيق...';
@@ -2113,7 +2169,7 @@
         var total = 0;
         item.surahs.forEach(function (n) { if (data[n]) total += data[n].ayahs.length; });
         el.surahTitle.textContent = 'السورتان';
-        el.surahSub.textContent = arabicNumber(total) + ' آية، الرسم العثماني';
+        el.surahSub.textContent = num(total) + ' آية، الرسم العثماني';
 
         var body = document.createDocumentFragment();
         item.surahs.forEach(function (n) {
@@ -2127,10 +2183,10 @@
                 var p = document.createElement('p');
                 p.className = 'wird-ayah';
                 p.appendChild(document.createTextNode(ayah[1] + ' '));
-                var num = document.createElement('span');
-                num.className = 'wird-num';
-                num.textContent = '\uFD3F' + arabicNumber(ayah[0]) + '\uFD3E';
-                p.appendChild(num);
+                var badge = document.createElement('span');
+                badge.className = 'wird-num';
+                badge.textContent = '\uFD3F' + num(ayah[0]) + '\uFD3E';
+                p.appendChild(badge);
                 body.appendChild(p);
             });
         });
@@ -2274,16 +2330,27 @@
         if (!next) {
             var ahead = prayersFor(addDays(today, 1));
             if (!ahead) {
-                el.prayers.hidden = true;
+                // last row of the table: today still has its five times, there is
+                // just nothing after them to count down to
+                paintStrip(list, null, now);
+                painted.day = today;
+                painted.next = 'end';
+                el.nextName.textContent = 'مواقيت النهاردة خلصت';
+                el.nextTime.textContent = '';
+                el.nextTomorrow.hidden = true;
+                if (el.countdown.parentNode) el.countdown.parentNode.hidden = true;
                 return;
             }
             next = ahead[0];
             tomorrow = true;
         }
+        if (el.countdown.parentNode) el.countdown.parentNode.hidden = false;
 
         var key = next.key + dayOf(next.at);
         if (painted.day !== today || painted.next !== key) {
-            paintStrip(list, next, now);
+            // after Isha the next prayer is tomorrow's Fajr, so nothing on
+            // today's strip is "next" any more
+            paintStrip(list, tomorrow ? null : next, now);
             painted.day = today;
             painted.next = key;
         }

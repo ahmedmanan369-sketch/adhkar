@@ -23,6 +23,20 @@
 <link rel="preload" as="style" href="./fonts/amiri-quran.css" onload="this.onload=null;this.rel='stylesheet'">
 <noscript><link rel="stylesheet" href="./fonts/amiri-regular.css"><link rel="stylesheet" href="./fonts/amiri-bold.css"><link rel="stylesheet" href="./fonts/amiri-quran.css"></noscript>
 <link rel="stylesheet" href="./app.css">
+<!-- Runs before the first paint so a dark-mode phone never flashes the light
+     theme, and a chosen text size is already in place when the text appears. -->
+<script>
+    (function () {
+        var root = document.documentElement;
+        try {
+            var theme = window.localStorage.getItem('adhkar.theme');
+            if (theme === 'dark' || theme === 'light') root.setAttribute('data-theme', theme);
+            var wird = JSON.parse(window.localStorage.getItem('adhkar.wird') || 'null');
+            var fs = wird && wird.prefs && wird.prefs.fs;
+            if (fs === 'sm' || fs === 'md' || fs === 'lg' || fs === 'xl') root.setAttribute('data-fs', fs);
+        } catch (e) { /* first run, or storage blocked: defaults are fine */ }
+    })();
+</script>
 </head>
 <body>
 <main class="app">
