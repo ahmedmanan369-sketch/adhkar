@@ -289,6 +289,9 @@
         hint: id('hint'),
         plus: id('plus'),
         undo: id('undo'),
+        minus: id('minus'),
+        undoRow: id('undoRow'),
+        countLive: id('countLive'),
         nav: id('nav'),
         prev: id('prev'),
         next: id('next'),
@@ -470,7 +473,10 @@
 
         el.plus.textContent = '+' + num(10);
         el.plus.hidden = !(item.n >= 20 && !reached);
-        el.undo.hidden = count === 0;
+        el.undoRow.hidden = count === 0;
+        el.minus.textContent = '\u2212 ' + num(1);
+        el.minus.setAttribute('aria-label', '\u0646\u0627\u0642\u0635 \u0648\u0627\u062d\u062f');
+        if (el.countLive) el.countLive.textContent = el.count.textContent;
         el.prev.disabled = at === 0;
         el.next.disabled = false;
         updateReadProgress();
@@ -537,6 +543,18 @@
         render();
     }
 
+    function minusOne() {
+        var list = ADHKAR[state.set];
+        var at = state.idx[state.set];
+        if (at >= list.length) return;
+        var count = state.c[state.set][at];
+        if (!count) return;
+        state.c[state.set][at] = count - 1;
+        buzz(6);
+        save();
+        render();
+    }
+
     function resetOne() {
         state.c[state.set][state.idx[state.set]] = 0;
         save();
@@ -554,6 +572,7 @@
     el.tap.addEventListener('click', tap);
     el.plus.addEventListener('click', addTen);
     el.undo.addEventListener('click', resetOne);
+    el.minus.addEventListener('click', minusOne);
     el.prev.addEventListener('click', function () { goTo(state.idx[state.set] - 1); });
     el.next.addEventListener('click', function () { goTo(state.idx[state.set] + 1); });
     el.again.addEventListener('click', restart);
@@ -961,6 +980,9 @@
         var done = doneCount();
         if (!done) return 'أول ما تخلص ربع، هحسبلك معدلك وتاريخ ختمتك.';
         var days = doneDays();
+        if (done < 5 && Object.keys(days).length < 3) {
+            return 'معدلك لسه مش باين. كمل شوية كمان وأنا أحسبلك تاريخ ختمتك.';
+        }
         var first = '';
         Object.keys(days).forEach(function (day) {
             if (!first || day < first) first = day;
@@ -1054,14 +1076,26 @@
         toast.timer = window.setTimeout(function () { el.toast.hidden = true; }, 2600);
     }
 
-    function pctText(value) {
-        return num(value) + (wird.prefs.digits === 'lat' ? '%' : '٪');
+    /* 240 rubs means one rub is 0.4%: a flat round would show 0% for the
+       first two rubs, so under ten percent the card keeps one decimal. */
+    function pctText(done, total) {
+        var value = total ? (done / total) * 100 : 0;
+        var shown;
+        if (value > 0 && value < 10) {
+            var one = Math.round(value * 10) / 10;
+            shown = wird.prefs.digits === 'lat'
+                ? one.toFixed(1)
+                : arabicNumber(one).replace('.', '\u066B');
+        } else {
+            shown = num(Math.round(value));
+        }
+        return shown + (wird.prefs.digits === 'lat' ? '%' : '٪');
     }
 
     function paintCard() {
         var done = doneCount();
         var pct = Math.round((done / WIRD_COUNT) * 100);
-        el.khatmaPct.textContent = pctText(pct);
+        el.khatmaPct.textContent = pctText(done, WIRD_COUNT);
         if (el.khatmaCount) el.khatmaCount.textContent = num(done) + ' من ' + num(WIRD_COUNT);
         el.khatmaFill.style.width = pct + '%';
         el.khatmaBar.setAttribute('aria-valuenow', String(pct));
@@ -2224,6 +2258,24 @@
     });
     document.addEventListener('keydown', function (event) {
         if (event.key === 'Escape' && !el.sheet.hidden) closeSheet();
+    });
+    /* the sheet says aria-modal, so Tab has to stay inside it */
+    el.sheet.addEventListener('keydown', function (event) {
+        if (event.key !== 'Tab') return;
+        var nodes = el.sheet.querySelectorAll('button, a[href], input, select, textarea, [tabindex]:not([tabindex="-1"])');
+        var list = Array.prototype.filter.call(nodes, function (node) {
+            return !node.disabled && node.offsetParent !== null;
+        });
+        if (!list.length) return;
+        var first = list[0];
+        var last = list[list.length - 1];
+        if (event.shiftKey && document.activeElement === first) {
+            event.preventDefault();
+            last.focus();
+        } else if (!event.shiftKey && document.activeElement === last) {
+            event.preventDefault();
+            first.focus();
+        }
     });
 
     if (el.remindOpen) {

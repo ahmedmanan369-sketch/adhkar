@@ -373,6 +373,10 @@ html { overscroll-behavior-y: none; }
     color: var(--ink-2); font-size: 12px; text-decoration: underline; cursor: pointer;
 }
 .undo[hidden] { display: none; }
+.undo-row { display: flex; gap: 8px; justify-content: center; align-items: center; }
+.undo-row[hidden] { display: none; }
+.undo-row .undo { text-decoration: none; }
+#minus { font-size: 14px; font-weight: 600; color: var(--ink); border: 1px solid var(--hairline); }
 
 /* ---------- nav + done ---------- */
 .nav { display: flex; gap: 8px; }

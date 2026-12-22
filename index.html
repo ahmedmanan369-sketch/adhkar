@@ -151,12 +151,16 @@
         <div class="taprow">
             <button type="button" class="tap" id="tap">
                 <span class="fill" id="fill" aria-hidden="true"></span>
-                <span class="count" id="count" dir="ltr" aria-live="polite"></span>
+                <span class="count" id="count" dir="ltr"></span>
                 <span class="hint" id="hint"></span>
             </button>
             <button type="button" class="plus" id="plus" hidden dir="ltr" aria-label="زود عشرة">+10</button>
         </div>
-        <button type="button" class="undo" id="undo" hidden>غلطت؟ صفّر الذكر ده</button>
+        <span class="sr-only" id="countLive" role="status" aria-live="polite"></span>
+        <div class="undo-row" id="undoRow" hidden>
+            <button type="button" class="undo" id="minus">− 1</button>
+            <button type="button" class="undo" id="undo">غلطت؟ صفّر الذكر ده</button>
+        </div>
     </div>
 
     <div class="nav" id="nav">
